@@ -30,6 +30,7 @@
 #include "snap.h"
 #include "ssd.h"
 #include "theme.h"
+#include "view-fx.h"
 #include "window-rules.h"
 #include "wlr/util/log.h"
 #include "workspaces.h"
@@ -464,6 +465,8 @@ view_set_activated(struct view *view, bool activated)
 {
 	assert(view);
 	ssd_set_active(view->ssd, activated);
+	view->fx_active = activated;
+	view_fx_update(view);
 	if (view->impl->set_activated) {
 		view->impl->set_activated(view, activated);
 	}
@@ -563,6 +566,7 @@ view_moved(struct view *view)
 	}
 	view_update_outputs(view);
 	ssd_update_geometry(view->ssd);
+	view_fx_update(view);
 	cursor_update_focus();
 	if (rc.resize_indicator && server.grabbed_view == view) {
 		resize_indicator_update(view);

@@ -37,6 +37,7 @@
 #include "regions.h"
 #include "session-lock.h"
 #include "view.h"
+#include "view-fx.h"
 #include "xwayland.h"
 
 #if WLR_HAS_X11_BACKEND
@@ -273,6 +274,13 @@ handle_output_frame(struct wl_listener *listener, void *data)
 	struct wlr_output_state *pending = &output->pending;
 
 	pending->tearing_page_flip = output_get_tearing_allowance(output);
+
+	/*
+	 * Catch client buffers that changed since the last frame, such as
+	 * new subsurfaces, before the scene is rendered. Cheap when nothing
+	 * changed; with several outputs this runs once per output frame.
+	 */
+	view_fx_update_all();
 
 	lab_wlr_scene_output_commit(scene_output, pending);
 

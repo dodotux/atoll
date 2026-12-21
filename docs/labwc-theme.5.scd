@@ -219,8 +219,8 @@ popular themes. For the sake of brevity, these elements are not listed here, but
 all are supported.
 
 *window.active.shadow.size*
-	Size of the drop-shadow for the focused window, in pixels.
-	Default is 60.
+	Size of the drop-shadow for the focused window, in pixels: how far
+	the soft edge reaches beyond the window. Default is 60.
 
 *window.inactive.shadow.size*
 	Size of drop-shadows for non-focused windows, in pixels.
@@ -233,6 +233,15 @@ all are supported.
 *window.inactive.shadow.color*
 	Color of drop-shadows for non-focused windows, including opacity.
 	Default is #00000040 (black with 25% opacity).
+
+*window.active.shadow.offset.x*++
+*window.active.shadow.offset.y*
+	Offset of the drop-shadow of the focused window, in pixels. Positive
+	values move it right and down. Default is 0.
+
+*window.inactive.shadow.offset.x*++
+*window.inactive.shadow.offset.y*
+	Offset of drop-shadows for non-focused windows, in pixels. Default is 0.
 
 *menu.overlap.x*
 	Horizontal overlap in pixels between submenus and their parents. A

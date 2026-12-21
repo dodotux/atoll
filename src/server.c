@@ -76,6 +76,7 @@
 #include "ssd.h"
 #include "theme.h"
 #include "view.h"
+#include "view-fx.h"
 #include "workspaces.h"
 #include "xwayland.h"
 
@@ -113,6 +114,7 @@ reload_config_and_theme(void)
 	struct view *view;
 	wl_list_for_each(view, &server.views, link) {
 		view_reload_ssd(view);
+		view_fx_update(view);
 	}
 
 	cycle_finish(/*switch_focus*/ false);

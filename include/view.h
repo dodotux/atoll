@@ -247,6 +247,9 @@ struct view {
 	struct wl_event_source *pending_configure_timeout;
 
 	struct ssd *ssd;
+	/* SceneFX drop shadow and active state, see view-fx.c */
+	struct wlr_scene_shadow *fx_shadow;
+	bool fx_active;
 	struct resize_indicator {
 		int width, height;
 		struct wlr_scene_tree *tree;

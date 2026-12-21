@@ -661,7 +661,12 @@ extending outward from the snapped edge.
 	Show the window title in the titlebar. Default is yes.
 
 *<theme><cornerRadius>*
-	The radius of server side decoration top corners. Default is 8.
+	The radius of all four window corners. Server side decorations are
+	rounded on the outside and the window content inside the border;
+	windows with client side decorations are rounded as well, unless the
+	client draws its own frame and shadow around the window. Corners are
+	square for maximized, fullscreen and tiled windows. The radius is
+	limited to the titlebar height minus one. Default is 8.
 
 *<theme><keepBorder>* [yes|no]
 	Even when disabling server side decorations via ToggleDecorations,
@@ -673,7 +678,9 @@ extending outward from the snapped edge.
 	server side decorations around a maximized window. Default is titlebar.
 
 *<theme><dropShadows>* [yes|no]
-	Should drop-shadows be rendered behind windows. Default is no.
+	Should drop-shadows be rendered behind windows, with or without server
+	side decorations. Windows that draw their own frame and shadow, and
+	maximized and fullscreen windows have none. Default is no.
 
 *<theme><dropShadowsOnTiled>* [yes|no]
 	Should drop-shadows be rendered behind tiled windows. This won't take

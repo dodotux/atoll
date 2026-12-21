@@ -97,9 +97,11 @@ struct theme {
 		float toggled_keybinds_color[4];
 		float label_text_color[4];
 
-		/* window drop-shadows */
+		/* window drop-shadows, drawn by view-fx.c with SceneFX */
 		int shadow_size;
 		float shadow_color[4];
+		int shadow_offset_x;
+		int shadow_offset_y;
 
 		/*
 		 * The texture of a window buttons for each hover/toggled/rounded
@@ -126,10 +128,6 @@ struct theme {
 
 		struct lab_data_buffer *corner_top_left_normal;
 		struct lab_data_buffer *corner_top_right_normal;
-
-		struct lab_data_buffer *shadow_corner_top;
-		struct lab_data_buffer *shadow_corner_bottom;
-		struct lab_data_buffer *shadow_edge;
 	} window[2];
 
 	/* Derived from font sizes */

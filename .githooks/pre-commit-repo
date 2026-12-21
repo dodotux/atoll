@@ -1,0 +1,52 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 The Dodotux authors
+#
+# Atoll's own part of the pre-commit hook (docs/checks.md, "The repository's part"). The core's
+# .githooks/pre-commit runs it from a snapshot of the index after its own checks, from the top of the
+# working tree, with DODOTUX_SNAPSHOT naming the snapshot; pre-merge-commit runs it for the merge of a labwc
+# release too. Exit 0 passed, 1 refused (said why), other could not check. On the snapshot of what is
+# being committed, never on the working tree:
+#   - tools/check-atoll.sh on every file the commit adds or changes: no file includes the wlroots scene
+#     header, a file of ours in the program carries its SPDX line (seconds). The files of labwc are told
+#     by the foreign commits of tools/foreign-history.sh: the foreign branch and the one HEAD stands on;
+#   - the tests of that check (tools/test-check-atoll.sh, seconds) when it or its tests change.
+# Building and testing the compositor is CI's work (build.yml), never the hook's.
+set -eu
+export LC_ALL=C
+cd "$(git rev-parse --show-toplevel)"
+snap=${DODOTUX_SNAPSHOT:?pre-commit-repo: DODOTUX_SNAPSHOT is not set: run by .githooks/pre-commit only}
+[ -d "$snap" ] || { echo "pre-commit: no snapshot at $snap: the repository's checks did NOT run" >&2; exit 2; }
+blocked=0
+refuse() { echo "pre-commit: $*" >&2; blocked=1; }
+stop() { echo "pre-commit: $*" >&2; exit 2; }
+logs=$(mktemp -d "${TMPDIR:-/tmp}/pre-commit-logs.XXXXXX") || stop "cannot make a directory for logs: the checks did NOT run"
+trap 'rm -rf "$logs"' EXIT
+trap 'exit 130' INT TERM HUP
+
+git diff --cached --name-only --no-renames --diff-filter=ACM >"$logs/changed" ||
+	stop "cannot list what the commit changes: Atoll's checks did NOT run"
+[ -f "$snap/tools/check-atoll.sh" ] || stop "the commit holds no tools/check-atoll.sh: Atoll's checks did NOT run"
+# The foreign commits as the commit's own checks.conf names them; none without the keys.
+F=$(GIT_WORK_TREE=$snap sh "$snap/tools/foreign-history.sh" ref) ||
+	stop "could not tell the foreign history (above): Atoll's checks did NOT run"
+B=$(GIT_WORK_TREE=$snap sh "$snap/tools/foreign-history.sh" base) ||
+	stop "could not tell the foreign history (above): Atoll's checks did NOT run"
+# shellcheck disable=SC2086 # F and B are each one commit id or empty
+sh "$snap/tools/check-atoll.sh" "$snap" $F $B <"$logs/changed" && rc=0 || rc=$?
+case $rc in
+0) ;;
+1) refuse "Atoll's checks refused the commit (above)" ;;
+*) stop "Atoll's checks could not run (above, exit $rc): commit refused" ;;
+esac
+
+if git diff --cached --quiet --no-renames -- tools/check-atoll.sh tools/test-check-atoll.sh; then
+	:
+elif [ ! -f "$snap/tools/test-check-atoll.sh" ]; then
+	refuse "tools/test-check-atoll.sh is not in this commit: the tests of tools/check-atoll.sh did NOT run"
+elif ! env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY \
+	sh "$snap/tools/test-check-atoll.sh" >"$logs/test" 2>&1; then
+	grep -e '^FAIL' -e 'failed$' -e 'missing' "$logs/test" >&2 || tail -n 15 "$logs/test" >&2
+	refuse "the tests of tools/check-atoll.sh failed (above): tools/test-check-atoll.sh"
+fi
+[ "$blocked" = 0 ]

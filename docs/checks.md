@@ -127,7 +127,10 @@ What hooks cannot see: `git commit --no-verify` (never used), commits made by re
 `tools/test-hooks.sh` builds a throwaway repository with the hooks and tools of this tree and commits in
 it; after its own cases it reads `tools/test-hooks-repo.sh` with `.`, so the repository's cases use its
 helpers: `put <path> <text>` stages a file, `commit <label> pass|fail <message> [text]` commits and
-expects the outcome.
+expects the outcome. The throwaway repository takes the repository's `checks.conf` without its
+`foreign-branch` and `foreign-source` (it has no branch of that name): a repository with foreign history
+whose part tells the other project's files from its own writes the keys and a branch of its own in its
+cases, or its part is never tested with them.
 
 ## The forbidden words
 

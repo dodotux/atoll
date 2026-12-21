@@ -31,9 +31,12 @@ cp "$root/.shellcheckrc" "$r/" 2>/dev/null || true
 # The repository's own checks.conf, with the throwaway repository as the source of the core in every
 # repository: its cases put stand-ins in place of core files, which a copy's pin would refuse. How a copy
 # keeps its pin is tested by tools/test-sync-core.sh.
-# The core's cases also expect Cyrillic allowed under site/ru/, as the monorepo has it.
+# The core's cases also expect Cyrillic allowed under site/ru/, as the monorepo has it. They are a
+# repository without foreign history: the throwaway repository has no branch of the repository's own
+# foreign-branch, and the cases of foreign history below write keys of their own.
 {
-	grep -v -e '^core-source ' -e '^cyrillic-allowed site/ru/$' "$root/checks.conf" || true
+	grep -v -e '^core-source ' -e '^cyrillic-allowed site/ru/$' -e '^foreign-branch ' -e '^foreign-source ' \
+		"$root/checks.conf" || true
 	echo 'core-source yes'
 	echo 'cyrillic-allowed site/ru/'
 } >"$r/checks.conf"

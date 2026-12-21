@@ -207,6 +207,9 @@
     Workspaces of their own on every output, added and removed by the user:
     <desktops perOutput="yes" dynamic="yes" />
 
+    Slide between workspaces for 500 ms, with a pill of dots as the OSD:
+    <desktops slideTime="500" popupStyle="dots" />
+
     popupTime defaults to 1000 so could be left out.
     Set to 0 to completely disable the workspace OSD.
 

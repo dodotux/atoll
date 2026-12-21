@@ -1433,6 +1433,10 @@ entry(xmlNode *node, char *nodename, char *content)
 		wl_list_append(&rc.workspace_config.workspaces, &conf->link);
 	} else if (!strcasecmp(nodename, "popupTime.desktops")) {
 		rc.workspace_config.popuptime = atoi(content);
+	} else if (!strcasecmp(nodename, "slideTime.desktops")) {
+		rc.workspace_config.slide_time = MAX(0, atoi(content));
+	} else if (!strcasecmp(nodename, "popupStyle.desktops")) {
+		rc.workspace_config.popup_dots = !strcasecmp(content, "dots");
 	} else if (!strcasecmp(nodename, "initial.desktops")) {
 		xstrdup_replace(rc.workspace_config.initial_workspace_name, content);
 	} else if (!strcasecmp(nodename, "perOutput.desktops")) {
@@ -1651,6 +1655,8 @@ rcxml_init(void)
 	rc.resize_minimum_area = 8;
 
 	rc.workspace_config.popuptime = INT_MIN;
+	rc.workspace_config.slide_time = 0;
+	rc.workspace_config.popup_dots = false;
 	rc.workspace_config.min_nr_workspaces = 1;
 	rc.workspace_config.per_output = false;
 	rc.workspace_config.dynamic = false;

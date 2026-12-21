@@ -19,6 +19,8 @@ struct output {
 	struct wlr_scene_buffer *workspace_osd;
 	/* The workspaces this output shows, while it is in the layout */
 	struct workspace_group *workspace_group;
+	/* A switch of workspaces sliding on this output, or NULL */
+	struct workspace_slide *workspace_slide;
 
 	/* In output-relative scene coordinates */
 	struct wlr_box usable_area;

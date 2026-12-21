@@ -27,6 +27,7 @@
 #include "theme.h"
 #include "translate.h"
 #include "view.h"
+#include "workspace-slide.h"
 
 #define EXT_WORKSPACES_VERSION 1
 
@@ -135,8 +136,132 @@ set_active(struct workspace *workspace, bool active)
 }
 
 static void
+rounded_rect(cairo_t *cairo, double x, double y, double w, double h, double r)
+{
+	r = MIN(r, MIN(w, h) / 2);
+	cairo_new_sub_path(cairo);
+	cairo_arc(cairo, x + w - r, y + r, r, -G_PI / 2, 0);
+	cairo_arc(cairo, x + w - r, y + h - r, r, 0, G_PI / 2);
+	cairo_arc(cairo, x + r, y + h - r, r, G_PI / 2, G_PI);
+	cairo_arc(cairo, x + r, y + r, r, G_PI, 3 * G_PI / 2);
+	cairo_close_path(cairo);
+}
+
+/*
+ * <desktops popupStyle="dots">: a pill near the bottom of the output, one
+ * dot per workspace, the current one drawn long, and its name, as on macOS
+ * phones and Dodo's mockups. Colours come from the OSD theme, the accent
+ * from the active item of the window switcher.
+ */
+static void
+_osd_update_dots(struct workspace_group *group)
+{
+	struct theme *theme = rc.theme;
+	const int shadow = 14, height = 36, pad = 18, dot = 8, active = 26;
+	const int gap = 7, text_gap = 12;
+
+	size_t count = wl_list_length(&group->workspaces);
+	int dots_width = (count - 1) * (dot + gap) + active;
+	int text_width = font_width(&rc.font_osd, group->current->name);
+	int pill_width = pad * 2 + dots_width + text_gap + text_width;
+	int width = pill_width + shadow * 2;
+	int full_height = height + shadow * 2;
+	float *accent = theme->osd_window_switcher_thumbnail.item_active_border_color;
+	float *text = theme->osd_label_text_color;
+
+	struct output *output;
+	wl_list_for_each(output, &server.outputs, link) {
+		if (!output_is_usable(output)
+				|| workspaces_group_for_output(output) != group) {
+			continue;
+		}
+		struct lab_data_buffer *buffer = buffer_create_cairo(width,
+			full_height, output->wlr_output->scale);
+		if (!buffer) {
+			wlr_log(WLR_ERROR, "Failed to allocate buffer for workspace OSD");
+			continue;
+		}
+		cairo_t *cairo = cairo_create(buffer->surface);
+
+		/* A soft shadow, a little lower than the pill */
+		for (int i = shadow; i > 0; i -= 2) {
+			cairo_set_source_rgba(cairo, 0.055, 0.15, 0.125,
+				0.018 * (shadow - i + 2) / 2.0);
+			rounded_rect(cairo, shadow - i, shadow - i + 4,
+				pill_width + 2 * i, height + 2 * i - 4, height / 2.0 + i);
+			cairo_fill(cairo);
+		}
+
+		/* The pill */
+		rounded_rect(cairo, shadow + 0.5, shadow + 0.5, pill_width - 1,
+			height - 1, height / 2.0);
+		set_cairo_color(cairo, theme->osd_bg_color);
+		cairo_fill_preserve(cairo);
+		cairo_set_source_rgba(cairo, text[0], text[1], text[2], 0.14);
+		cairo_set_line_width(cairo, 1);
+		cairo_stroke(cairo);
+
+		/* The dots */
+		double x = shadow + pad;
+		double y = shadow + (height - dot) / 2.0;
+		struct workspace *workspace;
+		wl_list_for_each(workspace, &group->workspaces, link) {
+			bool current = workspace == group->current;
+			if (current) {
+				set_cairo_color(cairo, accent);
+			} else {
+				cairo_set_source_rgba(cairo,
+					text[0], text[1], text[2], 0.3);
+			}
+			int w = current ? active : dot;
+			rounded_rect(cairo, x, y, w, dot, dot / 2.0);
+			cairo_fill(cairo);
+			x += w + gap;
+		}
+
+		/* The name of the current workspace */
+		set_cairo_color(cairo, text);
+		PangoLayout *layout = pango_cairo_create_layout(cairo);
+		PangoFontDescription *desc = font_to_pango_desc(&rc.font_osd);
+		pango_font_description_set_weight(desc, PANGO_WEIGHT_SEMIBOLD);
+		pango_layout_set_font_description(layout, desc);
+		pango_font_description_free(desc);
+		pango_layout_set_text(layout, group->current->name, -1);
+		int text_height;
+		pango_layout_get_pixel_size(layout, NULL, &text_height);
+		cairo_move_to(cairo, x - gap + text_gap,
+			shadow + (height - text_height) / 2.0);
+		pango_cairo_show_layout(cairo, layout);
+		g_object_unref(layout);
+
+		cairo_surface_flush(cairo_get_target(cairo));
+		cairo_destroy(cairo);
+
+		if (!output->workspace_osd) {
+			output->workspace_osd = lab_wlr_scene_buffer_create(
+				&server.scene->tree, NULL);
+		}
+		/* Centred, an eighth of the output above its bottom edge */
+		struct wlr_box box;
+		wlr_output_layout_get_box(server.output_layout,
+			output->wlr_output, &box);
+		wlr_scene_node_set_position(&output->workspace_osd->node,
+			box.x + (box.width - width) / 2,
+			box.y + box.height - box.height / 8 - full_height);
+		wlr_scene_buffer_set_buffer(output->workspace_osd, &buffer->base);
+		wlr_scene_buffer_set_dest_size(output->workspace_osd,
+			buffer->logical_width, buffer->logical_height);
+		wlr_buffer_drop(&buffer->base);
+	}
+}
+
+static void
 _osd_update(struct workspace_group *group)
 {
+	if (rc.workspace_config.popup_dots) {
+		_osd_update_dots(group);
+		return;
+	}
 	struct theme *theme = rc.theme;
 
 	/* Settings */
@@ -587,7 +712,8 @@ _osd_show(struct workspace_group *group)
 			wlr_scene_node_set_enabled(&output->workspace_osd->node, true);
 		}
 	}
-	if (keyboard_get_all_modifiers(&server.seat)) {
+	if (keyboard_get_all_modifiers(&server.seat)
+			&& !rc.workspace_config.popup_dots) {
 		/* Hidden by release of all modifiers */
 		server.seat.workspace_osd_shown_by_modifier = true;
 	} else {
@@ -742,6 +868,7 @@ workspaces_output_added(struct output *output)
 void
 workspaces_output_removed(struct output *output)
 {
+	workspace_slide_cancel(output);
 	struct workspace_group *group = output->workspace_group;
 	if (!group) {
 		return;
@@ -803,6 +930,8 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	if (target == group->current) {
 		return;
 	}
+	bool forward = workspace_index(target) > workspace_index(group->current);
+	workspace_slide_prepare(group);
 
 	/* Disable the old workspace */
 	wlr_scene_node_set_enabled(&group->current->tree->node, false);
@@ -862,6 +991,8 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 			}
 		}
 	}
+
+	workspace_slide_start(group, forward);
 
 	/* And finally show the OSD */
 	_osd_show(group);

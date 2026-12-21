@@ -37,6 +37,7 @@
 #include "regions.h"
 #include "session-lock.h"
 #include "view.h"
+#include "workspace-slide.h"
 #include "workspaces.h"
 #include "view-fx.h"
 #include "xwayland.h"
@@ -282,6 +283,7 @@ handle_output_frame(struct wl_listener *listener, void *data)
 	 * changed; with several outputs this runs once per output frame.
 	 */
 	view_fx_update_all();
+	workspace_slide_frame(output);
 
 	lab_wlr_scene_output_commit(scene_output, pending);
 

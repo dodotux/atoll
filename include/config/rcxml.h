@@ -185,6 +185,8 @@ struct rcxml {
 
 	struct {
 		int popuptime;
+		int slide_time; /* ms, 0: no slide */
+		bool popup_dots; /* popupStyle="dots" */
 		int min_nr_workspaces;
 		bool per_output;
 		bool dynamic;

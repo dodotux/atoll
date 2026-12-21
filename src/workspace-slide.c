@@ -13,6 +13,7 @@
 #include "common/macros.h"
 #include "common/mem.h"
 #include "common/scene-helpers.h"
+#include "desktop-overview.h"
 #include "config/rcxml.h"
 #include "labwc.h"
 #include "output.h"
@@ -40,8 +41,8 @@ bezier(double p1, double p2, double t)
 	return 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t;
 }
 
-static double
-ease(double x)
+double
+workspace_slide_ease(double x)
 {
 	double lo = 0, hi = 1, t = x;
 	for (int i = 0; i < 24; i++) {
@@ -96,7 +97,16 @@ set_enabled(struct wlr_scene_node *node, bool enabled, bool *was)
 static struct wlr_buffer *
 snapshot(struct output *output)
 {
+	return workspace_snapshot(output, NULL);
+}
+
+struct wlr_buffer *
+workspace_snapshot(struct output *output, struct workspace *workspace)
+{
 	struct wlr_output *wlr_output = output->wlr_output;
+	if (!wlr_output->swapchain) {
+		return NULL;
+	}
 	struct wlr_swapchain *swapchain = wlr_swapchain_create(server.allocator,
 		wlr_output->width, wlr_output->height,
 		&wlr_output->swapchain->format);
@@ -112,10 +122,23 @@ snapshot(struct output *output)
 		&server.menu_tree->node,
 		&server.cycle_preview_tree->node,
 		output->workspace_osd ? &output->workspace_osd->node : NULL,
+		desktop_overview_node(),
+		/* A slide still running is drawn over the workspace trees */
+		output->workspace_slide && output->workspace_slide->tree
+			? &output->workspace_slide->tree->node : NULL,
 	};
 	bool was[ARRAY_SIZE(hide)] = { 0 };
 	for (size_t i = 0; i < ARRAY_SIZE(hide); i++) {
 		set_enabled(hide[i], false, &was[i]);
+	}
+
+	/* Another workspace of the group is shown in place of the current one */
+	struct workspace *current = workspace ? workspace->group->current : NULL;
+	bool swap = current && workspace != current;
+	bool workspace_was = false;
+	if (swap) {
+		wlr_scene_node_set_enabled(&current->tree->node, false);
+		set_enabled(&workspace->tree->node, true, &workspace_was);
 	}
 
 	/* A software cursor would be drawn in, and slide along */
@@ -133,13 +156,25 @@ snapshot(struct output *output)
 	wlr_output_state_init(&state);
 	struct wlr_scene_output_state_options options = { .swapchain = swapchain };
 	struct wlr_buffer *buffer = NULL;
+	/*
+	 * Always render into our swapchain: with direct scanout, an output
+	 * covered by one client buffer (the wallpaper of an empty workspace)
+	 * would hand out that buffer itself
+	 */
+	bool scanout = server.scene->WLR_PRIVATE.direct_scanout;
+	server.scene->WLR_PRIVATE.direct_scanout = false;
 	if (wlr_scene_output_build_state(output->scene_output, &state, &options)
 			&& state.buffer) {
 		buffer = wlr_buffer_lock(state.buffer);
 	}
+	server.scene->WLR_PRIVATE.direct_scanout = scanout;
 	wlr_output_state_finish(&state);
 	wlr_swapchain_destroy(swapchain);
 
+	if (swap) {
+		wlr_scene_node_set_enabled(&workspace->tree->node, workspace_was);
+		wlr_scene_node_set_enabled(&current->tree->node, true);
+	}
 	for (size_t i = 0; i < ARRAY_SIZE(hide); i++) {
 		set_enabled(hide[i], was[i], NULL);
 	}
@@ -292,6 +327,6 @@ workspace_slide_frame(struct output *output)
 		slide_destroy(output);
 		return;
 	}
-	place(slide, ease(x));
+	place(slide, workspace_slide_ease(x));
 	wlr_output_schedule_frame(output->wlr_output);
 }

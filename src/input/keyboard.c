@@ -11,6 +11,7 @@
 #include "common/macros.h"
 #include "config/keybind.h"
 #include "config/rcxml.h"
+#include "desktop-overview.h"
 #include "cycle.h"
 #include "idle.h"
 #include "input/ime.h"
@@ -542,6 +543,19 @@ handle_compositor_keybindings(struct keyboard *keyboard,
 				key_state_store_pressed_key_as_bound(event->keycode);
 				return LAB_KEY_HANDLED_TRUE;
 			}
+		} else if (server.input_mode == LAB_INPUT_STATE_OVERVIEW) {
+			/*
+			 * Plain keys belong to the overview (Caps and Num Lock aside),
+			 * keys with modifiers to keybinds; nothing reaches clients
+			 */
+			key_state_store_pressed_key_as_bound(event->keycode);
+			bool plain = !(keyinfo.modifiers
+				& ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2));
+			for (int i = 0; plain && i < keyinfo.translated.nr_syms; i++) {
+				if (desktop_overview_key(keyinfo.translated.syms[i])) {
+					return LAB_KEY_HANDLED_TRUE;
+				}
+			}
 		}
 	}
 
@@ -556,12 +570,20 @@ handle_compositor_keybindings(struct keyboard *keyboard,
 		 * 'pressed-sent' keys to the new surface.
 		 */
 		key_state_store_pressed_key_as_bound(event->keycode);
+		if (server.input_mode == LAB_INPUT_STATE_OVERVIEW
+				&& !actions_contain_desktop_overview(&cur_keybind->actions)) {
+			/* Any other keybind leaves the overview and runs */
+			desktop_overview_close(/*animate*/ true);
+		}
 		if (!cur_keybind->on_release) {
 			actions_run(NULL, &cur_keybind->actions, NULL);
 		}
 		return LAB_KEY_HANDLED_TRUE;
 	}
 
+	if (!locked && server.input_mode == LAB_INPUT_STATE_OVERVIEW) {
+		return LAB_KEY_HANDLED_TRUE;
+	}
 	return LAB_KEY_HANDLED_FALSE;
 }
 
@@ -655,8 +677,11 @@ handle_key(struct wl_listener *listener, void *data)
 		 * Super_L) because it is only for our own internal use with
 		 * keybinds and it messes up modifier-onRelease-keybinds.
 		 */
+		/* A held key does not open and close the overview over and over */
 		if (!is_modifier(keyboard->wlr_keyboard, event->keycode)
-				&& event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+				&& event->state == WL_KEYBOARD_KEY_STATE_PRESSED
+				&& !(cur_keybind && actions_contain_desktop_overview(
+					&cur_keybind->actions))) {
 			start_keybind_repeat(keyboard, event);
 		}
 	} else if (!input_method_keyboard_grab_forward_key(keyboard, event)) {

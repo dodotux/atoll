@@ -21,6 +21,7 @@
 #include "common/mem.h"
 #include "config/mousebind.h"
 #include "config/rcxml.h"
+#include "desktop-overview.h"
 #include "cycle.h"
 #include "dnd.h"
 #include "idle.h"
@@ -639,6 +640,13 @@ cursor_process_motion(uint32_t time, double *sx, double *sy)
 	struct cursor_context ctx = get_cursor_context();
 	struct seat *seat = &server.seat;
 
+	if (server.input_mode == LAB_INPUT_STATE_OVERVIEW) {
+		desktop_overview_hover(ctx.type == LAB_NODE_OVERVIEW_ITEM
+			? ctx.node : NULL);
+		cursor_set(seat, LAB_CURSOR_DEFAULT);
+		return false;
+	}
+
 	if (ctx.type == LAB_NODE_MENUITEM) {
 		menu_process_cursor_motion(ctx.node);
 		cursor_set(&server.seat, LAB_CURSOR_DEFAULT);
@@ -1192,6 +1200,12 @@ cursor_process_button_press(struct seat *seat, uint32_t button, uint32_t time_ms
 		return false;
 	}
 
+	if (server.input_mode == LAB_INPUT_STATE_OVERVIEW) {
+		desktop_overview_press();
+		lab_set_add(&seat->bound_buttons, button);
+		return false;
+	}
+
 	/*
 	 * On press, set focus to a non-view surface that wants it.
 	 * Action processing does not run for these surfaces and thus
@@ -1266,6 +1280,11 @@ cursor_process_button_release(struct seat *seat, uint32_t button,
 		if (ctx.type == LAB_NODE_CYCLE_OSD_ITEM) {
 			cycle_on_cursor_release(ctx.node);
 		}
+		return notify;
+	}
+	if (server.input_mode == LAB_INPUT_STATE_OVERVIEW) {
+		desktop_overview_release(ctx.type == LAB_NODE_OVERVIEW_ITEM
+			? ctx.node : NULL);
 		return notify;
 	}
 
@@ -1402,6 +1421,10 @@ static bool
 process_cursor_axis(enum wl_pointer_axis orientation,
 		double delta, double delta_discrete)
 {
+	if (server.input_mode == LAB_INPUT_STATE_OVERVIEW) {
+		/* The wheel does not switch desktops under the overview */
+		return false;
+	}
 	struct cursor_context ctx = get_cursor_context();
 	uint32_t modifiers = keyboard_get_all_modifiers(&server.seat);
 

@@ -38,6 +38,7 @@
 #include "session-lock.h"
 #include "view.h"
 #include "workspace-slide.h"
+#include "desktop-overview.h"
 #include "workspaces.h"
 #include "view-fx.h"
 #include "xwayland.h"
@@ -284,6 +285,7 @@ handle_output_frame(struct wl_listener *listener, void *data)
 	 */
 	view_fx_update_all();
 	workspace_slide_frame(output);
+	desktop_overview_frame(output);
 
 	lab_wlr_scene_output_commit(scene_output, pending);
 
@@ -297,6 +299,7 @@ handle_output_destroy(struct wl_listener *listener, void *data)
 {
 	struct output *output = wl_container_of(listener, output, destroy);
 	struct seat *seat = &server.seat;
+	desktop_overview_output_removed(output);
 	workspaces_output_removed(output);
 	regions_evacuate_output(output);
 	regions_destroy(seat, &output->regions);
@@ -1083,6 +1086,8 @@ do_output_layout_change(void)
 			wlr_log(WLR_ERROR,
 				"wlr_output_manager_v1_set_configuration()");
 		}
+		/* Drawn for the old layout: an output may be off or moved */
+		desktop_overview_close(/*animate*/ false);
 		output_update_for_layout_change();
 		seat_output_layout_changed(&server.seat);
 	}

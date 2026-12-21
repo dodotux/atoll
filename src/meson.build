@@ -32,6 +32,7 @@ labwc_sources = files(
   'view-impl-common.c',
   'window-rules.c',
   'workspace-slide.c',
+  'desktop-overview.c',
   'workspaces.c',
   'xdg.c',
   'xdg-popup.c',

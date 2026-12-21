@@ -25,6 +25,7 @@ struct node_descriptor {
  * @view: associated view
  * @data: struct to point to as follows:
  *   - LAB_NODE_CYCLE_OSD_ITEM struct cycle_osd_item
+ *   - LAB_NODE_OVERVIEW_ITEM  struct overview_item
  *   - LAB_NODE_LAYER_SURFACE  struct lab_layer_surface
  *   - LAB_NODE_LAYER_POPUP    struct lab_layer_popup
  *   - LAB_NODE_MENUITEM       struct menuitem
@@ -58,6 +59,13 @@ struct menuitem *node_menuitem_from_node(
  * @wlr_scene_node: wlr_scene_node from which to return data
  */
 struct cycle_osd_item *node_cycle_osd_item_from_node(
+	struct wlr_scene_node *wlr_scene_node);
+
+/**
+ * node_overview_item_from_node - return desktop overview item from node
+ * @wlr_scene_node: wlr_scene_node from which to return data
+ */
+struct overview_item *node_overview_item_from_node(
 	struct wlr_scene_node *wlr_scene_node);
 
 /**

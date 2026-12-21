@@ -358,6 +358,15 @@ Actions are used in menus and keyboard/mouse bindings.
 	nearest to the cursor. Its windows move to the workspace on its left,
 	or on its right for the first one. The only workspace stays.
 
+*<action name="ToggleDesktopOverview" />*
+	Open or close the desktop overview of the output nearest to the cursor:
+	a strip of thumbnails of its workspaces at the top of the dimmed screen,
+	as Mission Control on macOS. A click on a thumbnail switches to that
+	workspace. With <desktops dynamic>, a "+" tile adds a workspace and an
+	"x" over a hovered thumbnail removes it. Left and Right move the
+	selection, Return switches to it, Escape or a click beside the strip
+	closes the overview, and any other keybind closes it and runs.
+
 *<action name="VirtualOutputAdd" output_name="value" />*
 	Add virtual output (headless backend).
 

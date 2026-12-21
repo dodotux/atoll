@@ -21,6 +21,7 @@
 #include "config/rcxml.h"
 #include "cycle.h"
 #include "debug.h"
+#include "desktop-overview.h"
 #include "input/keyboard.h"
 #include "input/key-state.h"
 #include "labwc.h"
@@ -114,6 +115,7 @@ struct action_arg_list {
 	X(GO_TO_DESKTOP, "GoToDesktop") \
 	X(ADD_DESKTOP, "AddDesktop") \
 	X(REMOVE_DESKTOP, "RemoveDesktop") \
+	X(TOGGLE_DESKTOP_OVERVIEW, "ToggleDesktopOverview") \
 	X(TOGGLE_SNAP_TO_REGION, "ToggleSnapToRegion") \
 	X(SNAP_TO_REGION, "SnapToRegion") \
 	X(UNSNAP, "UnSnap") \
@@ -599,6 +601,18 @@ actions_contain_toggle_keybinds(struct wl_list *action_list)
 	struct action *action;
 	wl_list_for_each(action, action_list, link) {
 		if (action->type == ACTION_TYPE_TOGGLE_KEYBINDS) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool
+actions_contain_desktop_overview(struct wl_list *action_list)
+{
+	struct action *action;
+	wl_list_for_each(action, action_list, link) {
+		if (action->type == ACTION_TYPE_TOGGLE_DESKTOP_OVERVIEW) {
 			return true;
 		}
 	}
@@ -1430,6 +1444,9 @@ run_action(struct view *view, struct action *action,
 	}
 	case ACTION_TYPE_REMOVE_DESKTOP:
 		workspaces_remove(workspaces_current());
+		break;
+	case ACTION_TYPE_TOGGLE_DESKTOP_OVERVIEW:
+		desktop_overview_toggle();
 		break;
 	case ACTION_TYPE_MOVE_TO_OUTPUT: {
 		if (!view) {

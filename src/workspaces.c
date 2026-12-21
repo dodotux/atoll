@@ -20,6 +20,7 @@
 #include "common/scene-helpers.h"
 #include "common/string-helpers.h"
 #include "config/rcxml.h"
+#include "desktop-overview.h"
 #include "input/keyboard.h"
 #include "labwc.h"
 #include "output.h"
@@ -480,6 +481,7 @@ add_workspace(struct workspace_group *group, const char *name)
 static void
 destroy_workspace(struct workspace *workspace)
 {
+	desktop_overview_workspace_destroyed(workspace);
 	wlr_scene_node_destroy(&workspace->tree->node);
 	zfree(workspace->name);
 	wl_list_remove(&workspace->link);
@@ -1133,6 +1135,8 @@ group_reconfigure(struct workspace_group *group)
 void
 workspaces_reconfigure(void)
 {
+	/* Drawn with the old theme and maybe for groups about to change */
+	desktop_overview_close(/*animate*/ false);
 	if (rc.workspace_config.per_output != server.workspaces.per_output
 			|| rc.workspace_config.dynamic != server.workspaces.dynamic) {
 		wlr_log(WLR_ERROR, "<desktops perOutput=\"\" dynamic=\"\"> "

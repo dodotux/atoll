@@ -5,6 +5,8 @@
 #include <stdbool.h>
 
 struct output;
+struct wlr_buffer;
+struct workspace;
 struct workspace_group;
 
 /*
@@ -24,5 +26,17 @@ void workspace_slide_start(struct workspace_group *group, bool forward);
 void workspace_slide_frame(struct output *output);
 /* Stop at once, e.g. when the output goes away */
 void workspace_slide_cancel(struct output *output);
+
+/*
+ * The output as it would look showing the given workspace of its group
+ * (NULL: the current one), without the top and overlay layers, menus and
+ * on-screen displays. The buffer has the output's size in pixels; the
+ * caller unlocks it.
+ */
+struct wlr_buffer *workspace_snapshot(struct output *output,
+	struct workspace *workspace);
+
+/* The Dodo curve, cubic-bezier(0.25, 1, 0.5, 1), for x in 0..1 */
+double workspace_slide_ease(double x);
 
 #endif /* LABWC_WORKSPACE_SLIDE_H */

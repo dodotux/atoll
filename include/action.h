@@ -38,6 +38,8 @@ struct wl_list *action_get_querylist(struct action *action, const char *key);
 void action_arg_from_xml_node(struct action *action, const char *nodename, const char *content);
 
 bool actions_contain_toggle_keybinds(struct wl_list *action_list);
+/* True if the actions open or close the desktop overview */
+bool actions_contain_desktop_overview(struct wl_list *action_list);
 
 /**
  * actions_run() - Run actions.

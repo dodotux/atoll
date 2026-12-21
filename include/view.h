@@ -204,6 +204,13 @@ struct view {
 	enum lab_edge edges_visible;
 	bool inhibits_keybinds; /* also inhibits mousebinds */
 	xkb_layout_index_t keyboard_layout;
+	/*
+	 * The layout used before keyboard_layout, stored when the view lost the
+	 * focus; it holds while the keymap generation is the same.
+	 */
+	xkb_layout_index_t keyboard_layout_previous;
+	bool keyboard_layout_own;
+	uint32_t keyboard_layout_generation;
 
 	/* Pointer to an output owned struct region, may be NULL */
 	struct region *tiled_region;

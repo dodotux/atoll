@@ -744,7 +744,17 @@ keyboard_update_layout(struct seat *seat, xkb_layout_index_t layout)
 		break;
 	}
 	if (!kb) {
-		wlr_log(WLR_INFO, "Restoring kb layout failed: no physical keyboard found");
+		/*
+		 * Without a physical keyboard (a headless test) the layout is
+		 * kept on the keyboard group itself, which has no member to
+		 * override it. Only labwc and dodo_keyboard_layout_v1 see it:
+		 * nothing typed changes, a virtual keyboard has its own layout.
+		 */
+		kb = &seat->keyboard_group->keyboard;
+		if (kb->modifiers.group != layout) {
+			wlr_keyboard_notify_modifiers(kb, kb->modifiers.depressed,
+				kb->modifiers.latched, kb->modifiers.locked, layout);
+		}
 		return;
 	}
 	if (kb->modifiers.group == layout) {

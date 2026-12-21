@@ -63,6 +63,7 @@
 #include "desktop-entry.h"
 #include "idle.h"
 #include "input/keyboard.h"
+#include "keyboard-layout.h"
 #include "labwc.h"
 #include "layers.h"
 #include "magnifier.h"
@@ -808,6 +809,7 @@ server_init(void)
 	wlr_alpha_modifier_v1_create(server.wl_display);
 
 	session_lock_init();
+	keyboard_layout_init();
 
 #if WLR_HAS_DRM_BACKEND
 	server.drm_lease_manager = wlr_drm_lease_v1_manager_create(

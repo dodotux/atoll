@@ -8,6 +8,7 @@
 #include <wlr/types/wlr_session_lock_v1.h>
 #include "common/mem.h"
 #include "common/scene-helpers.h"
+#include "keyboard-layout.h"
 #include "labwc.h"
 #include "node.h"
 #include "output.h"
@@ -276,6 +277,7 @@ handle_lock_unlock(struct wl_listener *listener, void *data)
 		wl_container_of(listener, manager, lock_unlock);
 	session_lock_destroy(manager);
 	manager->locked = false;
+	keyboard_layout_unlock();
 
 	if (manager->last_active_view) {
 		desktop_focus_view(manager->last_active_view, /* raise */ false);
@@ -316,6 +318,7 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 		wlr_session_lock_v1_destroy(lock);
 		return;
 	}
+	bool replacing = manager->locked;
 	if (manager->locked) {
 		wlr_log(WLR_INFO, "replacing abandoned lock");
 		/* clear manager->lock_outputs */
@@ -326,6 +329,8 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 	/* Remember the focused view to restore it on unlock */
 	manager->last_active_view = server.active_view;
 	seat_focus_surface(&server.seat, NULL);
+	/* After the focus left the window, so that the window keeps its layout */
+	keyboard_layout_lock(/* first */ !replacing);
 
 	struct output *output;
 	wl_list_for_each(output, &server.outputs, link) {

@@ -24,6 +24,7 @@
 #include "desktop-overview.h"
 #include "input/keyboard.h"
 #include "input/key-state.h"
+#include "keyboard-layout.h"
 #include "labwc.h"
 #include "magnifier.h"
 #include "menu/menu.h"
@@ -120,6 +121,7 @@ struct action_arg_list {
 	X(SNAP_TO_REGION, "SnapToRegion") \
 	X(UNSNAP, "UnSnap") \
 	X(TOGGLE_KEYBINDS, "ToggleKeybinds") \
+	X(SET_KEYBOARD_LAYOUT, "SetKeyboardLayout") \
 	X(FOCUS_OUTPUT, "FocusOutput") \
 	X(MOVE_TO_OUTPUT, "MoveToOutput") \
 	X(FIT_TO_OUTPUT, "FitToOutput") \
@@ -489,6 +491,12 @@ action_arg_from_xml_node(struct action *action, const char *nodename, const char
 			goto cleanup;
 		}
 		break;
+	case ACTION_TYPE_SET_KEYBOARD_LAYOUT:
+		if (!strcmp(argument, "to")) {
+			action_arg_add_str(action, argument, content);
+			goto cleanup;
+		}
+		break;
 	case ACTION_TYPE_ADD_DESKTOP:
 		if (!strcmp(argument, "follow")) {
 			action_arg_add_bool(action, argument, parse_bool(content, true));
@@ -673,6 +681,7 @@ action_is_valid(struct action *action)
 		break;
 	case ACTION_TYPE_GO_TO_DESKTOP:
 	case ACTION_TYPE_SEND_TO_DESKTOP:
+	case ACTION_TYPE_SET_KEYBOARD_LAYOUT:
 		arg_name = "to";
 		break;
 	case ACTION_TYPE_TOGGLE_SNAP_TO_REGION:
@@ -1445,6 +1454,24 @@ run_action(struct view *view, struct action *action,
 	case ACTION_TYPE_REMOVE_DESKTOP:
 		workspaces_remove(workspaces_current());
 		break;
+	case ACTION_TYPE_SET_KEYBOARD_LAYOUT: {
+		const char *to = action_get_str(action, "to", NULL);
+		if (!strcasecmp(to, "last")) {
+			keyboard_layout_set_relative(KEYBOARD_LAYOUT_LAST);
+		} else if (!strcasecmp(to, "next")) {
+			keyboard_layout_set_relative(KEYBOARD_LAYOUT_NEXT);
+		} else if (!strcasecmp(to, "prev")) {
+			keyboard_layout_set_relative(KEYBOARD_LAYOUT_PREV);
+		} else {
+			xkb_layout_index_t index;
+			if (!keyboard_layout_parse_index(to, &index)
+					|| !keyboard_layout_set(index)) {
+				wlr_log(WLR_ERROR, "SetKeyboardLayout: no layout %s",
+					to);
+			}
+		}
+		break;
+	}
 	case ACTION_TYPE_TOGGLE_DESKTOP_OVERVIEW:
 		desktop_overview_toggle();
 		break;

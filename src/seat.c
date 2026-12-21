@@ -26,6 +26,7 @@
 #include "input/input.h"
 #include "input/keyboard.h"
 #include "input/key-state.h"
+#include "keyboard-layout.h"
 #include "labwc.h"
 #include "output.h"
 #include "session-lock.h"
@@ -751,6 +752,7 @@ seat_finish(void)
 	}
 	overlay_finish(seat);
 
+	keyboard_layout_finish();
 	input_handlers_finish(seat);
 	input_method_relay_finish(seat->input_method_relay);
 }
@@ -796,6 +798,14 @@ seat_reconfigure(void)
 	cursor_reload(seat);
 	overlay_finish(seat);
 	keyboard_reset_current_keybind();
+	/*
+	 * The keyboard group takes its keymap from its members; without one it
+	 * is given the new keymap itself.
+	 */
+	if (wl_list_empty(&seat->keyboard_group->devices)) {
+		keyboard_configure(seat, &seat->keyboard_group->keyboard,
+			/* is_virtual */ false);
+	}
 	wl_list_for_each(input, &seat->inputs, link) {
 		switch (input->wlr_input_device->type) {
 		case WLR_INPUT_DEVICE_KEYBOARD:

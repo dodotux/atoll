@@ -31,6 +31,7 @@
 #include "config/tablet-tool.h"
 #include "config/touch.h"
 #include "cycle.h"
+#include "keyboard-layout.h"
 #include "labwc.h"
 #include "regions.h"
 #include "ssd.h"
@@ -119,6 +120,7 @@ parse_privileged_interface(const char *name)
 		"ext_workspace_manager_v1",
 		"ext_image_copy_capture_manager_v1",
 		"ext_output_image_capture_source_manager_v1",
+		"dodo_keyboard_layout_manager_v1",
 	};
 
 	static_assert(ARRAY_SIZE(ifaces) <= 32,
@@ -1281,6 +1283,14 @@ entry(xmlNode *node, char *nodename, char *content)
 		 * if we decide to also support "application".
 		 */
 		rc.kb_layout_per_window = !strcasecmp(content, "window");
+	} else if (!strcasecmp(nodename, "layoutOnLock.keyboard")) {
+		xkb_layout_index_t index;
+		if (keyboard_layout_parse_index(content, &index)) {
+			rc.kb_layout_on_lock = (int64_t)index;
+		} else {
+			wlr_log(WLR_ERROR, "invalid value for <layoutOnLock>");
+			rc.kb_layout_on_lock = -1;
+		}
 	} else if (!strcasecmp(nodename, "screenEdgeStrength.resistance")) {
 		rc.screen_edge_strength = atoi(content);
 	} else if (!strcasecmp(nodename, "windowEdgeStrength.resistance")) {
@@ -1624,6 +1634,7 @@ rcxml_init(void)
 	rc.repeat_delay = 600;
 	rc.kb_numlock_enable = LAB_STATE_UNSPECIFIED;
 	rc.kb_layout_per_window = false;
+	rc.kb_layout_on_lock = -1;
 	rc.screen_edge_strength = 20;
 	rc.window_edge_strength = 20;
 	rc.unsnap_threshold = 20;

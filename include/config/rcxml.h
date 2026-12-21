@@ -3,6 +3,7 @@
 #define LABWC_RCXML_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <wayland-server-core.h>
 #include <wlr/util/box.h>
 #include <libxml/tree.h>
@@ -133,6 +134,7 @@ struct rcxml {
 	int repeat_delay;
 	enum lab_tristate kb_numlock_enable;
 	bool kb_layout_per_window;
+	int64_t kb_layout_on_lock; /* -1: the lock leaves the layout alone */
 	struct wl_list keybinds;   /* struct keybind.link */
 
 	/* mouse */

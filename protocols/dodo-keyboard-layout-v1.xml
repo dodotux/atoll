@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="dodo_keyboard_layout_v1">
+  <copyright>
+    SPDX-License-Identifier: GPL-2.0-or-later
+    Copyright (C) 2026 The Dodotux authors
+  </copyright>
+
+  <description summary="read and switch the keyboard layout of a seat">
+    Lets a client such as a panel indicator show the keyboard layouts of a
+    seat, the one in use, the one used before it and the lock keys, and
+    switch the layout.
+
+    The layout in use is the layout group of the seat's keyboard. When the
+    compositor keeps a layout per window, the layout in use is the one of
+    the focused window, and a switch made through this protocol is kept by
+    that window, exactly as a switch made by a key binding. A window focused
+    for the first time starts on layout 0, and the layout before it is the
+    one in use before that window got the focus. Surfaces that do not take
+    the focus from a window (panels, menus, popups) leave its layouts alone.
+
+    The compositor also keeps the layout used before the current one, so
+    that a client can switch back to it ("last"), as a key binding can.
+    Before any switch, at the start and after a new keymap, that is the
+    next layout of the keymap, so the first "last" switches too.
+
+    The state is the compositor's: done does not mean that a program has
+    already typed with the new layout. The keymap always holds at least one
+    layout.
+  </description>
+
+  <interface name="dodo_keyboard_layout_manager_v1" version="1">
+    <description summary="gives keyboard layout objects for seats"/>
+
+    <request name="get_keyboard">
+      <description summary="get the keyboard layout object of a seat">
+        The new object sends the full state at once: one layout event per
+        layout, then current, previous and locks, then done. A compositor
+        with one seat gives that seat's state for any wl_seat.
+      </description>
+      <arg name="id" type="new_id" interface="dodo_keyboard_layout_v1"/>
+      <arg name="seat" type="object" interface="wl_seat"/>
+    </request>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the manager">
+        Objects made by the manager stay valid.
+      </description>
+    </request>
+  </interface>
+
+  <interface name="dodo_keyboard_layout_v1" version="1">
+    <description summary="the keyboard layouts of one seat">
+      Requests break the protocol only when the client could have known
+      better: an index not in the layouts of the serial the client names,
+      or a how that is not a value of the enum. Both errors end the
+      connection, so a client checks an index against the state of its
+      serial before sending it.
+
+      The group of events a request causes is sent before the compositor
+      handles the client's next request: a client that waits for the answer
+      to a wl_display.sync sent after a request has seen what it did.
+
+      While the session is locked, set and set_relative are ignored, whatever
+      they carry: the lock screen is no place for a switch from another
+      client. Key bindings the compositor allows when locked still switch.
+    </description>
+
+    <enum name="error">
+      <entry name="invalid_index" value="0" summary="no layout with that index in the keymap of the serial"/>
+      <entry name="invalid_how" value="1" summary="not a value of the how enum"/>
+    </enum>
+
+    <enum name="how">
+      <entry name="last" value="0" summary="the layout used before the current one"/>
+      <entry name="next" value="1" summary="the next layout, after the last one the first"/>
+      <entry name="prev" value="2" summary="the previous layout, before the first one the last"/>
+    </enum>
+
+    <event name="layout">
+      <description summary="one layout of the keymap">
+        Sent once per layout, in index order from 0, before done. Sent
+        again, with all the other events of the state, when the keymap
+        changes: a full state replaces the list of layouts the client has,
+        so a layout event with index 0 starts the list anew. A new keymap
+        is the only time the list changes.
+
+        The code and the variant are what the keymap was built from, such
+        as us and intl for "us(intl)". Both are empty when the compositor
+        cannot tell which layout of its configuration a layout is. Two
+        layouts may share a code, and a code is not a language: the index
+        alone names a layout.
+      </description>
+      <arg name="index" type="uint" summary="index of the layout, from 0"/>
+      <arg name="name" type="string" summary="name of the layout in the keymap, such as English (US); may be empty"/>
+      <arg name="code" type="string" summary="XKB layout code the keymap was built from, such as us; empty when unknown"/>
+      <arg name="variant" type="string" summary="XKB variant of that layout, such as intl; empty for the default variant or when the code is empty"/>
+    </event>
+
+    <event name="current">
+      <description summary="the layout in use">
+        Sent with the state, and whenever the layout in use changes.
+      </description>
+      <arg name="index" type="uint"/>
+    </event>
+
+    <event name="previous">
+      <description summary="the layout used before the current one">
+        The layout set_relative last switches to. Sent with the state, and
+        whenever it changes; a change of the layout in use usually changes
+        it too, in the same group of events. Before any switch, at the start
+        and after a new keymap, it is the next layout of the keymap. It
+        equals current only with one layout, and last then changes nothing.
+      </description>
+      <arg name="index" type="uint"/>
+    </event>
+
+    <event name="locks">
+      <description summary="the lock keys">
+        Sent with the state, and whenever Caps Lock or Num Lock changes.
+        They are the locked modifiers of the seat's keyboard, not its LEDs.
+      </description>
+      <arg name="caps" type="uint" summary="1 when Caps Lock is on, else 0"/>
+      <arg name="num" type="uint" summary="1 when Num Lock is on, else 0"/>
+    </event>
+
+    <event name="done">
+      <description summary="end of a group of events">
+        Ends every group of events: the full state, and each change of the
+        layouts in use or of the lock keys. A client applies what it has
+        received on done; one change is one group, so current and previous
+        always arrive together.
+
+        The serial names the keymap the indices belong to. It changes with
+        every new keymap, which also sends the full state; set names it.
+        A configuration reloaded with the same keymap sends nothing.
+      </description>
+      <arg name="serial" type="uint" summary="the keymap the indices belong to"/>
+    </event>
+
+    <request name="set">
+      <description summary="switch to a layout">
+        Switching to the layout in use changes nothing. A serial other than
+        the one of the last done is ignored: the index belongs to a keymap
+        that has been replaced, whose new state is on its way. With the
+        current serial, an index that is not a layout of the keymap is the
+        invalid_index error.
+      </description>
+      <arg name="serial" type="uint" summary="the serial of the last done"/>
+      <arg name="index" type="uint"/>
+    </request>
+
+    <request name="set_relative">
+      <description summary="switch relative to the layout in use">
+        With one layout, nothing changes.
+      </description>
+      <arg name="how" type="uint" enum="how"/>
+    </request>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the object"/>
+    </request>
+  </interface>
+</protocol>

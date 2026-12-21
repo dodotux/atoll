@@ -19,6 +19,7 @@
 #include "cycle.h"
 #include "foreign-toplevel/foreign.h"
 #include "input/keyboard.h"
+#include "keyboard-layout.h"
 #include "labwc.h"
 #include "menu/menu.h"
 #include "output.h"
@@ -479,9 +480,10 @@ view_set_activated(struct view *view, bool activated)
 			/* Store configured keyboard layout per view */
 			view->keyboard_layout =
 				server.seat.keyboard_group->keyboard.modifiers.group;
+			keyboard_layout_view_deactivated(view);
 		} else {
 			/* Switch to previously stored keyboard layout */
-			keyboard_update_layout(&server.seat, view->keyboard_layout);
+			keyboard_layout_view_activated(view);
 		}
 	}
 	output_set_has_fullscreen_view(view->output, view->fullscreen);

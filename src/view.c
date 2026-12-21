@@ -1759,6 +1759,161 @@ clear_last_placement(struct view *view)
 	view->last_placement.layout_geo = (struct wlr_box){0};
 }
 
+/* Windows that keep their place by rule, and panels (struts), are never fitted */
+static bool
+view_keeps_its_place(struct view *view)
+{
+	return window_rules_get_property(view, "fixedPosition") == LAB_PROP_TRUE
+		|| view_has_strut_partial(view);
+}
+
+/*
+ * Move a geometry of the view so that it lies inside the usable area of
+ * OUTPUT, title bar first: when it is too large for the area, its left and
+ * top edges stay inside and the rest goes past the right and bottom.
+ */
+static void
+keep_geometry_inside_output(struct view *view, struct output *output,
+		struct wlr_box *geo)
+{
+	struct wlr_box usable = output_usable_area_in_layout_coords(output);
+	struct border margin = ssd_get_margin(view->ssd);
+
+	geo->x = MAX(usable.x + margin.left,
+		MIN(geo->x, usable.x + usable.width - margin.right - geo->width));
+	geo->y = MAX(usable.y + margin.top,
+		MIN(geo->y, usable.y + usable.height - margin.bottom - geo->height));
+}
+
+/*
+ * Shrink the size of a geometry of the view that is larger than the usable
+ * area of OUTPUT to fit it, never below the size the client accepts. Returns
+ * false, and leaves it alone, when it fits already. The place is not touched.
+ */
+static bool
+fit_size_to_output(struct view *view, struct output *output, struct wlr_box *geo)
+{
+	struct wlr_box usable = output_usable_area_in_layout_coords(output);
+	struct border margin = ssd_get_margin(view->ssd);
+	int available_width = usable.width - margin.left - margin.right;
+	int available_height = usable.height - margin.top - margin.bottom;
+
+	if (available_width <= 0 || available_height <= 0) {
+		return false;
+	}
+	if (geo->width <= available_width && geo->height <= available_height) {
+		return false;
+	}
+	int width = MIN(geo->width, available_width);
+	int height = MIN(geo->height, available_height);
+	/* The client's minimum wins: such a view keeps its title bar inside */
+	view_adjust_size(view, &width, &height);
+	geo->width = width;
+	geo->height = height;
+	return true;
+}
+
+static struct view_output_size *
+find_output_size(struct view *view, const char *output_name)
+{
+	for (int i = 0; i < VIEW_OUTPUT_SIZES; i++) {
+		struct view_output_size *entry = &view->output_sizes[i];
+		if (entry->output_name && str_equal(entry->output_name, output_name)) {
+			return entry;
+		}
+	}
+	return NULL;
+}
+
+static void
+remember_size(struct view *view, const char *name, int width, int height,
+		bool fitted)
+{
+	struct view_output_size *sizes = view->output_sizes;
+
+	/* The entry of this output, else the last (least recent) one */
+	int i = 0;
+	while (i < VIEW_OUTPUT_SIZES - 1 && !(sizes[i].output_name
+			&& str_equal(sizes[i].output_name, name))) {
+		i++;
+	}
+	struct view_output_size entry = sizes[i];
+	if (!entry.output_name || !str_equal(entry.output_name, name)) {
+		xstrdup_replace(entry.output_name, name);
+	}
+	entry.width = width;
+	entry.height = height;
+	entry.fitted = fitted;
+
+	/* Most recent first */
+	memmove(&sizes[1], &sizes[0], i * sizeof(*sizes));
+	sizes[0] = entry;
+}
+
+void
+view_remember_output_size(struct view *view)
+{
+	assert(view);
+	if (!view_is_floating(view) || !output_is_usable(view->output)
+			|| wlr_box_empty(&view->pending)) {
+		return;
+	}
+	remember_size(view, view->output->wlr_output->name,
+		view->pending.width, view->pending.height, view->size_fitted);
+}
+
+/*
+ * The size the view takes on OUTPUT, in GEO (its place is not touched): the
+ * size the user gave it there, else its own, fitted to the output when larger.
+ * A size remembered there that was only fitted never makes the view larger.
+ * Returns whether the new size is a fitted one.
+ */
+static bool
+size_on_output(struct view *view, struct output *output, struct wlr_box *geo)
+{
+	bool fitted = view->size_fitted;
+	struct view_output_size *remembered =
+		find_output_size(view, output->wlr_output->name);
+	if (remembered && !remembered->fitted) {
+		geo->width = remembered->width;
+		geo->height = remembered->height;
+		fitted = false;
+	}
+	if (fit_size_to_output(view, output, geo)) {
+		fitted = true;
+	}
+	return fitted;
+}
+
+bool
+view_apply_output_size(struct view *view, struct output *output)
+{
+	assert(view);
+	if (!view_is_floating(view) || !output_is_usable(output)
+			|| view_keeps_its_place(view) || wlr_box_empty(&view->pending)) {
+		return false;
+	}
+	struct wlr_box geo = view->pending;
+	bool fitted = size_on_output(view, output, &geo);
+	if (geo.width == view->pending.width && geo.height == view->pending.height) {
+		/* Same size: its place, and so its output, stay as dropped */
+		return false;
+	}
+	keep_geometry_inside_output(view, output, &geo);
+	view_set_output(view, output);
+	view->size_fitted = fitted;
+	view_move_resize(view, geo);
+	return true;
+}
+
+static void
+forget_output_sizes(struct view *view)
+{
+	for (int i = 0; i < VIEW_OUTPUT_SIZES; i++) {
+		zfree(view->output_sizes[i].output_name);
+	}
+}
+
 void
 view_adjust_for_layout_change(struct view *view)
 {
@@ -1782,6 +1937,11 @@ view_adjust_for_layout_change(struct view *view)
 		new_geo.x += output->scene_output->x;
 		new_geo.y += output->scene_output->y;
 		view->output = output;
+		/* Back on it: the size the view had there, not a fitted one */
+		if (new_geo.width != view->pending.width
+				|| new_geo.height != view->pending.height) {
+			view->size_fitted = false;
+		}
 	} else {
 		/*
 		 * Otherwise, evacuate the view to another output. Use the last
@@ -1791,6 +1951,36 @@ view_adjust_for_layout_change(struct view *view)
 		 */
 		view_discover_output(view, &view->last_placement.layout_geo);
 		new_geo = view->last_placement.layout_geo;
+
+		/*
+		 * A floating view larger than the output it lands on is
+		 * fitted to it, at its offset from the corner of the output it
+		 * left. last_placement is not touched, so the view gets its
+		 * place and size back when that output returns.
+		 */
+		if (view_is_floating(view) && output_is_usable(view->output)
+				&& !view_keeps_its_place(view)) {
+			struct wlr_box *was = &view->last_placement.relative_geo;
+			/*
+			 * Its size there, for a drag back after a move here:
+			 * once, while the view still has it (this runs again on
+			 * every change of the layout)
+			 */
+			if (view->last_placement.output_name
+					&& view->pending.width == was->width
+					&& view->pending.height == was->height) {
+				remember_size(view, view->last_placement.output_name,
+					was->width, was->height, view->size_fitted);
+			}
+			struct wlr_box fitted = *was;
+			fitted.x += view->output->scene_output->x;
+			fitted.y += view->output->scene_output->y;
+			if (fit_size_to_output(view, view->output, &fitted)) {
+				keep_geometry_inside_output(view, view->output, &fitted);
+				new_geo = fitted;
+				view->size_fitted = true;
+			}
+		}
 	}
 
 	if (!view_is_floating(view)) {
@@ -2138,13 +2328,24 @@ view_move_to_output(struct view *view, struct output *output)
 {
 	assert(view);
 
+	bool other_output = view->output != output;
+	if (other_output) {
+		view_remember_output_size(view);
+	}
 	view_set_output(view, output);
 	if (view_is_floating(view)) {
 		struct wlr_box output_area = output_usable_area_in_layout_coords(output);
-		view->pending.x = output_area.x;
-		view->pending.y = output_area.y;
-		view_place_by_policy(view,
-				/* allow_cursor */ false, rc.placement_policy);
+		struct wlr_box geo = view->pending;
+		geo.x = output_area.x;
+		geo.y = output_area.y;
+		/* The size it takes there first, so that it is placed for it */
+		if (other_output && output_is_usable(output)
+				&& !view_keeps_its_place(view)) {
+			view->size_fitted = size_on_output(view, output, &geo);
+		}
+		view_compute_position_by_policy(view, &geo,
+			/* allow_cursor */ false, rc.placement_policy);
+		view_move_resize(view, geo);
 	} else if (view->fullscreen) {
 		view_apply_fullscreen_geometry(view);
 	} else if (view->maximized != VIEW_AXIS_NONE) {
@@ -2553,6 +2754,7 @@ view_destroy(struct view *view)
 	undecorate(view);
 
 	clear_last_placement(view);
+	forget_output_sizes(view);
 	view_set_icon(view, NULL, NULL);
 	menu_on_view_destroy(view);
 

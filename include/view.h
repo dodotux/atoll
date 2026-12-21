@@ -28,6 +28,9 @@
 #define VIEW_FALLBACK_WIDTH  640
 #define VIEW_FALLBACK_HEIGHT 480
 
+/* How many outputs a view remembers its size on (view->output_sizes) */
+#define VIEW_OUTPUT_SIZES 4
+
 /*
  * In labwc, a view is a container for surfaces which can be moved around by
  * the user. In practice this means XDG toplevel and XWayland windows.
@@ -241,6 +244,20 @@ struct view {
 	} last_placement;
 	/* Set temporarily when moving view due to layout change */
 	bool adjusting_for_layout_change;
+	/*
+	 * The size the view last had on each output the user took it from,
+	 * most recent first: a view taken to another output gets the size it
+	 * had there, or is fitted to that output's usable area.
+	 */
+	struct view_output_size {
+		char *output_name;
+		int width;
+		int height;
+		/* fitted by us, not given by the user: never makes the view larger */
+		bool fitted;
+	} output_sizes[VIEW_OUTPUT_SIZES];
+	/* The current size was fitted to an output, not given by the user */
+	bool size_fitted;
 
 	/* used by xdg-shell views */
 	uint32_t pending_configure_serial;
@@ -583,6 +600,15 @@ void view_toggle_fullscreen(struct view *view);
 void view_save_last_placement(struct view *view);
 /* Restores and adjusts the view's position from the view->last_placement */
 void view_adjust_for_layout_change(struct view *view);
+/* Remembers the size of a floating view on its current output */
+void view_remember_output_size(struct view *view);
+/*
+ * After the user took a floating view to OUTPUT: give it the size the user
+ * gave it there, or fit it into the usable area when it is larger, and when
+ * its size changes, move it inside OUTPUT and make that its output. Returns
+ * whether it changed.
+ */
+bool view_apply_output_size(struct view *view, struct output *output);
 
 void view_move_to_edge(struct view *view, enum lab_edge direction, bool snap_to_windows);
 void view_grow_to_edge(struct view *view, enum lab_edge direction);

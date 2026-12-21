@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include <assert.h>
 #include <wlr/types/wlr_cursor.h>
+#include "common/mem.h"
+#include "common/string-helpers.h"
 #include "config/rcxml.h"
 #include "edges.h"
 #include "input/keyboard.h"
@@ -10,6 +12,13 @@
 #include "resize-indicator.h"
 #include "view.h"
 #include "window-rules.h"
+
+/*
+ * Names of the output under the pointer and of the view's own output (the
+ * one its middle is on) when an interactive move started
+ */
+static char *move_start_output;
+static char *move_start_view_output;
 
 /*
  *   pos_old  pos_cursor
@@ -116,6 +125,20 @@ interactive_begin(struct view *view, enum input_mode mode, enum lab_edge edges)
 
 		/* Store natural geometry at start of move */
 		view_store_natural_geometry(view);
+
+		/*
+		 * The output under the pointer when the move starts (a view
+		 * across two outputs is grabbed on either), and the view's
+		 * size on its own output
+		 */
+		zfree(move_start_output);
+		zfree(move_start_view_output);
+		struct output *start = output_nearest_to_cursor();
+		if (output_is_usable(start) && output_is_usable(view->output)) {
+			move_start_output = xstrdup(start->wlr_output->name);
+			move_start_view_output = xstrdup(view->output->wlr_output->name);
+		}
+		view_remember_output_size(view);
 
 		/* Prevent region snapping when just moving via A-Left mousebind */
 		seat->region_prevent_snap = keyboard_get_all_modifiers(seat);
@@ -329,6 +352,27 @@ interactive_finish(struct view *view)
 		if (!snap_to_region(view)) {
 			snap_to_edge(view);
 		}
+		/*
+		 * Taken to another output: the pointer or the view's middle is
+		 * on another output than when the move started (a nudge of a
+		 * view across two outputs changes neither). The view gets the
+		 * size the user gave it on the output under the pointer (a
+		 * large view may still lie mostly on the one it left), or is
+		 * fitted to it, and goes inside it. A view that snapped, or
+		 * keeps its size, is left alone.
+		 */
+		struct output *target = output_nearest_to_cursor();
+		if (move_start_output && output_is_usable(target)
+				&& output_is_usable(view->output)
+				&& (!str_equal(move_start_output,
+						target->wlr_output->name)
+					|| !str_equal(move_start_view_output,
+						view->output->wlr_output->name))) {
+			view_apply_output_size(view, target);
+		}
+	} else if (server.input_mode == LAB_INPUT_STATE_RESIZE) {
+		/* A size the user gives is the user's, not a fitted one */
+		view->size_fitted = false;
 	}
 
 	interactive_cancel(view);
@@ -349,6 +393,8 @@ interactive_cancel(struct view *view)
 	}
 
 	server.grabbed_view = NULL;
+	zfree(move_start_output);
+	zfree(move_start_view_output);
 
 	/*
 	 * It's possible that grabbed_view was set but interactive_begin()

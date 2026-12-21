@@ -112,6 +112,8 @@ struct action_arg_list {
 	X(MOVE_RELATIVE, "MoveRelative") \
 	X(SEND_TO_DESKTOP, "SendToDesktop") \
 	X(GO_TO_DESKTOP, "GoToDesktop") \
+	X(ADD_DESKTOP, "AddDesktop") \
+	X(REMOVE_DESKTOP, "RemoveDesktop") \
 	X(TOGGLE_SNAP_TO_REGION, "ToggleSnapToRegion") \
 	X(SNAP_TO_REGION, "SnapToRegion") \
 	X(UNSNAP, "UnSnap") \
@@ -475,9 +477,19 @@ action_arg_from_xml_node(struct action *action, const char *nodename, const char
 			action_arg_add_bool(action, argument, parse_bool(content, true));
 			goto cleanup;
 		}
+		if (!strcmp(argument, "add")) {
+			action_arg_add_bool(action, argument, parse_bool(content, true));
+			goto cleanup;
+		}
 		if (!strcmp(argument, "toggle")) {
 			action_arg_add_bool(
 				action, argument, parse_bool(content, false));
+			goto cleanup;
+		}
+		break;
+	case ACTION_TYPE_ADD_DESKTOP:
+		if (!strcmp(argument, "follow")) {
+			action_arg_add_bool(action, argument, parse_bool(content, true));
 			goto cleanup;
 		}
 		break;
@@ -1358,20 +1370,36 @@ run_action(struct view *view, struct action *action,
 		/* Falls through to GoToDesktop */
 	case ACTION_TYPE_GO_TO_DESKTOP: {
 		bool follow = true;
-		bool wrap = action_get_bool(action, "wrap", true);
+		/* Dynamic workspaces end where they end, as on macOS */
+		bool dynamic = workspaces_dynamic();
+		bool wrap = !dynamic && action_get_bool(action, "wrap", true);
 		const char *to = action_get_str(action, "to", NULL);
 		/*
 		 * `to` is always != NULL here because otherwise we would have
 		 * removed the action during the initial parsing step as it is
 		 * a required argument for both SendToDesktop and GoToDesktop.
 		 */
+		/*
+		 * With a group of workspaces per output, SendToDesktop counts
+		 * from the window's workspace, GoToDesktop from the output
+		 * under the cursor.
+		 */
+		struct workspace *anchor =
+			action->type == ACTION_TYPE_SEND_TO_DESKTOP
+				? view->workspace->group->current
+				: workspaces_current();
 		struct workspace *target_workspace = workspaces_find(
-			server.workspaces.current, to, wrap);
+			anchor, to, wrap);
+		if (!target_workspace && dynamic && !strcasecmp(to, "right")
+				&& action_get_bool(action, "add", true)
+				&& !workspace_is_empty(anchor)) {
+			/* Right of the last workspace, unless it is empty: a new one */
+			target_workspace = workspaces_add(anchor->group);
+		}
 		if (action->type == ACTION_TYPE_GO_TO_DESKTOP) {
 			bool toggle = action_get_bool(action, "toggle", false);
-			if (target_workspace == server.workspaces.current
-				&& toggle) {
-				target_workspace = server.workspaces.last;
+			if (target_workspace == anchor && toggle) {
+				target_workspace = anchor->group->last;
 			}
 		}
 		if (!target_workspace) {
@@ -1392,6 +1420,17 @@ run_action(struct view *view, struct action *action,
 		}
 		break;
 	}
+	case ACTION_TYPE_ADD_DESKTOP: {
+		struct workspace *workspace =
+			workspaces_add(workspaces_current()->group);
+		if (workspace && action_get_bool(action, "follow", true)) {
+			workspaces_switch_to(workspace, /*update_focus*/ true);
+		}
+		break;
+	}
+	case ACTION_TYPE_REMOVE_DESKTOP:
+		workspaces_remove(workspaces_current());
+		break;
 	case ACTION_TYPE_MOVE_TO_OUTPUT: {
 		if (!view) {
 			break;

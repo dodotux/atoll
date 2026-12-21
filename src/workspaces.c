@@ -16,13 +16,16 @@
 #include "common/graphic-helpers.h"
 #include "common/list.h"
 #include "common/mem.h"
+#include "common/buf.h"
 #include "common/scene-helpers.h"
+#include "common/string-helpers.h"
 #include "config/rcxml.h"
 #include "input/keyboard.h"
 #include "labwc.h"
 #include "output.h"
 #include "show-desktop.h"
 #include "theme.h"
+#include "translate.h"
 #include "view.h"
 
 #define EXT_WORKSPACES_VERSION 1
@@ -60,8 +63,79 @@ parse_workspace_index(const char *name)
 	return index;
 }
 
+static bool
+per_output(void)
+{
+	return server.workspaces.per_output;
+}
+
+static bool
+dynamic(void)
+{
+	return server.workspaces.dynamic;
+}
+
+static size_t
+workspace_index(struct workspace *workspace)
+{
+	size_t index = 0;
+	struct workspace *w;
+	wl_list_for_each(w, &workspace->group->workspaces, link) {
+		if (w == workspace) {
+			return index;
+		}
+		index++;
+	}
+	return 0;
+}
+
+/* Name of the workspace at index (0-based): from <names>, else "<prefix> N" */
+static char *
+name_for_index(size_t index)
+{
+	size_t i = 0;
+	struct workspace_config *conf;
+	wl_list_for_each(conf, &rc.workspace_config.workspaces, link) {
+		if (i++ == index) {
+			return xstrdup(conf->name);
+		}
+	}
+	const char *prefix = rc.workspace_config.prefix
+		? rc.workspace_config.prefix : _("Workspace");
+	struct buf b = BUF_INIT;
+	if (!string_null_or_empty(prefix)) {
+		buf_add_fmt(&b, "%s ", prefix);
+	}
+	buf_add_fmt(&b, "%zu", index + 1);
+	char *name = xstrdup(b.data);
+	buf_reset(&b);
+	return name;
+}
+
 static void
-_osd_update(void)
+set_name(struct workspace *workspace, const char *name)
+{
+	if (!strcmp(workspace->name, name)) {
+		return;
+	}
+	xstrdup_replace(workspace->name, name);
+	if (workspace->ext_workspace) {
+		wlr_ext_workspace_handle_v1_set_name(
+			workspace->ext_workspace, workspace->name);
+	}
+}
+
+static void
+set_active(struct workspace *workspace, bool active)
+{
+	if (workspace->ext_workspace) {
+		wlr_ext_workspace_handle_v1_set_active(
+			workspace->ext_workspace, active);
+	}
+}
+
+static void
+_osd_update(struct workspace_group *group)
 {
 	struct theme *theme = rc.theme;
 
@@ -74,7 +148,7 @@ _osd_update(void)
 		theme->osd_workspace_switcher_boxes_height == 0;
 
 	/* Dimensions */
-	size_t workspace_count = wl_list_length(&server.workspaces.all);
+	size_t workspace_count = wl_list_length(&group->workspaces);
 	uint16_t marker_width = workspace_count * (rect_width + padding) - padding;
 	uint16_t width = margin * 2 + (marker_width < 200 ? 200 : marker_width);
 	uint16_t height = margin * (hide_boxes ? 2 : 3) + rect_height + font_height(&rc.font_osd);
@@ -86,6 +160,9 @@ _osd_update(void)
 	struct output *output;
 	wl_list_for_each(output, &server.outputs, link) {
 		if (!output_is_usable(output)) {
+			continue;
+		}
+		if (workspaces_group_for_output(output) != group) {
 			continue;
 		}
 		struct lab_data_buffer *buffer = buffer_create_cairo(width, height,
@@ -114,8 +191,8 @@ _osd_update(void)
 		uint16_t x;
 		if (!hide_boxes) {
 			x = (width - marker_width) / 2;
-			wl_list_for_each(workspace, &server.workspaces.all, link) {
-				bool active = workspace == server.workspaces.current;
+			wl_list_for_each(workspace, &group->workspaces, link) {
+				bool active = workspace == group->current;
 				set_cairo_color(cairo, rc.theme->osd_label_text_color);
 				struct wlr_fbox fbox = {
 					.x = x,
@@ -141,7 +218,7 @@ _osd_update(void)
 		pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
 
 		/* Center workspace indicator on the x axis */
-		int req_width = font_width(&rc.font_osd, server.workspaces.current->name);
+		int req_width = font_width(&rc.font_osd, group->current->name);
 		req_width = MIN(req_width, width - 2 * margin);
 		x = (width - req_width) / 2;
 		if (!hide_boxes) {
@@ -154,7 +231,7 @@ _osd_update(void)
 		pango_layout_set_font_description(layout, desc);
 		pango_layout_set_width(layout, req_width * PANGO_SCALE);
 		pango_font_description_free(desc);
-		pango_layout_set_text(layout, server.workspaces.current->name, -1);
+		pango_layout_set_text(layout, group->current->name, -1);
 		pango_cairo_show_layout(cairo, layout);
 
 		g_object_unref(layout);
@@ -183,7 +260,7 @@ _osd_update(void)
 }
 
 static struct workspace *
-workspace_find_by_name(const char *name)
+workspace_find_by_name(struct workspace_group *group, const char *name)
 {
 	struct workspace *workspace;
 
@@ -191,7 +268,7 @@ workspace_find_by_name(const char *name)
 	size_t parsed_index = parse_workspace_index(name);
 	if (parsed_index) {
 		size_t index = 0;
-		wl_list_for_each(workspace, &server.workspaces.all, link) {
+		wl_list_for_each(workspace, &group->workspaces, link) {
 			if (parsed_index == ++index) {
 				return workspace;
 			}
@@ -199,7 +276,7 @@ workspace_find_by_name(const char *name)
 	}
 
 	/* by name */
-	wl_list_for_each(workspace, &server.workspaces.all, link) {
+	wl_list_for_each(workspace, &group->workspaces, link) {
 		if (!strcmp(workspace->name, name)) {
 			return workspace;
 		}
@@ -216,19 +293,39 @@ handle_ext_workspace_commit(struct wl_listener *listener, void *data)
 
 	struct wlr_ext_workspace_v1_request *req;
 	wl_list_for_each(req, event->requests, link) {
-		if (req->type == WLR_EXT_WORKSPACE_V1_REQUEST_ACTIVATE) {
+		switch (req->type) {
+		case WLR_EXT_WORKSPACE_V1_REQUEST_ACTIVATE: {
+			if (!req->activate.workspace) {
+				break;
+			}
 			struct workspace *workspace = req->activate.workspace->data;
 			workspaces_switch_to(workspace, /* update_focus */ true);
 			wlr_log(WLR_INFO, "activating workspace %s", workspace->name);
+			break;
+		}
+		case WLR_EXT_WORKSPACE_V1_REQUEST_CREATE_WORKSPACE:
+			/* Only dynamic groups advertise the capability */
+			if (req->create_workspace.group && dynamic()) {
+				workspaces_add(req->create_workspace.group->data);
+			}
+			break;
+		case WLR_EXT_WORKSPACE_V1_REQUEST_REMOVE:
+			if (req->remove.workspace && dynamic()) {
+				workspaces_remove(req->remove.workspace->data);
+			}
+			break;
+		default:
+			break;
 		}
 	}
 }
 
 /* Internal API */
-static void
-add_workspace(const char *name)
+static struct workspace *
+add_workspace(struct workspace_group *group, const char *name)
 {
 	struct workspace *workspace = znew(*workspace);
+	workspace->group = group;
 	workspace->name = xstrdup(name);
 	workspace->tree = lab_wlr_scene_tree_create(server.workspace_tree);
 	workspace->view_trees[VIEW_LAYER_ALWAYS_ON_BOTTOM] =
@@ -237,16 +334,117 @@ add_workspace(const char *name)
 		lab_wlr_scene_tree_create(workspace->tree);
 	workspace->view_trees[VIEW_LAYER_ALWAYS_ON_TOP] =
 		lab_wlr_scene_tree_create(workspace->tree);
-	wl_list_append(&server.workspaces.all, &workspace->link);
+	wl_list_append(&group->workspaces, &workspace->link);
 	wlr_scene_node_set_enabled(&workspace->tree->node, false);
 
-	workspace->ext_workspace = wlr_ext_workspace_handle_v1_create(
-		server.workspaces.ext_manager, /*id*/ NULL,
-		EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE);
-	workspace->ext_workspace->data = workspace;
-	wlr_ext_workspace_handle_v1_set_group(
-		workspace->ext_workspace, server.workspaces.ext_group);
-	wlr_ext_workspace_handle_v1_set_name(workspace->ext_workspace, name);
+	if (group->ext_group) {
+		uint32_t caps = EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_ACTIVATE;
+		if (dynamic()) {
+			caps |= EXT_WORKSPACE_HANDLE_V1_WORKSPACE_CAPABILITIES_REMOVE;
+		}
+		workspace->ext_workspace = wlr_ext_workspace_handle_v1_create(
+			server.workspaces.ext_manager, /*id*/ NULL, caps);
+		workspace->ext_workspace->data = workspace;
+		wlr_ext_workspace_handle_v1_set_group(
+			workspace->ext_workspace, group->ext_group);
+		wlr_ext_workspace_handle_v1_set_name(workspace->ext_workspace, name);
+	}
+	return workspace;
+}
+
+static void
+destroy_workspace(struct workspace *workspace)
+{
+	wlr_scene_node_destroy(&workspace->tree->node);
+	zfree(workspace->name);
+	wl_list_remove(&workspace->link);
+
+	if (workspace->ext_workspace) {
+		wlr_ext_workspace_handle_v1_destroy(workspace->ext_workspace);
+	}
+	free(workspace);
+}
+
+/*
+ * The workspace at index in group. Dynamic groups grow to have it,
+ * static ones give their last workspace instead.
+ */
+static struct workspace *
+group_workspace_at(struct workspace_group *group, size_t index)
+{
+	size_t i = 0;
+	struct workspace *workspace;
+	wl_list_for_each(workspace, &group->workspaces, link) {
+		if (i++ == index) {
+			return workspace;
+		}
+	}
+	if (!dynamic()) {
+		return wl_container_of(group->workspaces.prev, workspace, link);
+	}
+	while (i <= index) {
+		char *name = name_for_index(i++);
+		workspace = add_workspace(group, name);
+		free(name);
+	}
+	return workspace;
+}
+
+static struct workspace_group *
+group_create(struct output *output, bool with_ext)
+{
+	struct workspace_group *group = znew(*group);
+	group->output = output;
+	wl_list_init(&group->workspaces);
+	if (with_ext) {
+		group->ext_group = wlr_ext_workspace_group_handle_v1_create(
+			server.workspaces.ext_manager, dynamic()
+				? EXT_WORKSPACE_GROUP_HANDLE_V1_GROUP_CAPABILITIES_CREATE_WORKSPACE
+				: 0);
+		group->ext_group->data = group;
+	}
+
+	struct workspace_config *conf;
+	wl_list_for_each(conf, &rc.workspace_config.workspaces, link) {
+		add_workspace(group, conf->name);
+	}
+
+	/*
+	 * After adding workspaces, check if there is an initial workspace
+	 * selected and set that as the initial workspace.
+	 */
+	char *initial_name = rc.workspace_config.initial_workspace_name;
+	struct workspace *initial = NULL;
+	if (initial_name) {
+		initial = workspace_find_by_name(group, initial_name);
+	}
+	if (!initial) {
+		initial = wl_container_of(group->workspaces.next, initial, link);
+	}
+	group->current = initial;
+	wlr_scene_node_set_enabled(&initial->tree->node, true);
+	set_active(initial, true);
+
+	wl_list_append(&server.workspaces.groups, &group->link);
+	if (output && group->ext_group) {
+		wlr_ext_workspace_group_handle_v1_output_enter(
+			group->ext_group, output->wlr_output);
+	}
+	return group;
+}
+
+static void
+group_destroy(struct workspace_group *group)
+{
+	struct workspace *workspace, *tmp;
+	wl_list_for_each_safe(workspace, tmp, &group->workspaces, link) {
+		destroy_workspace(workspace);
+	}
+	if (group->ext_group) {
+		wlr_ext_workspace_group_handle_v1_destroy(group->ext_group);
+	}
+	wl_list_remove(&group->link);
+	free(group);
 }
 
 static struct workspace *
@@ -286,6 +484,24 @@ workspace_has_views(struct workspace *workspace)
 
 	for_each_view(view, &server.views, LAB_VIEW_CRITERIA_NO_OMNIPRESENT) {
 		if (view->workspace == workspace) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+ * A workspace is occupied while it holds a window, mapped or minimized.
+ * Omnipresent windows belong to no workspace in particular.
+ */
+static bool
+workspace_is_occupied(struct workspace *workspace)
+{
+	struct view *view;
+	wl_list_for_each(view, &server.views, link) {
+		if (view->workspace == workspace
+				&& !view->visible_on_all_workspaces
+				&& (view->mapped || view->minimized)) {
 			return true;
 		}
 	}
@@ -357,16 +573,17 @@ _osd_handle_timeout(void *data)
 }
 
 static void
-_osd_show(void)
+_osd_show(struct workspace_group *group)
 {
 	if (!rc.workspace_config.popuptime) {
 		return;
 	}
 
-	_osd_update();
+	_osd_update(group);
 	struct output *output;
 	wl_list_for_each(output, &server.outputs, link) {
-		if (output_is_usable(output) && output->workspace_osd) {
+		if (output_is_usable(output) && output->workspace_osd
+				&& workspaces_group_for_output(output) == group) {
 			wlr_scene_node_set_enabled(&output->workspace_osd->node, true);
 		}
 	}
@@ -384,46 +601,193 @@ _osd_show(void)
 	}
 }
 
+/* Workspaces are named by their position */
+static void
+group_rename(struct workspace_group *group)
+{
+	size_t index = 0;
+	struct workspace *workspace;
+	wl_list_for_each(workspace, &group->workspaces, link) {
+		char *name = name_for_index(index++);
+		set_name(workspace, name);
+		free(name);
+	}
+}
+
 /* Public API */
+bool
+workspaces_dynamic(void)
+{
+	return dynamic();
+}
+
+bool
+workspace_is_empty(struct workspace *workspace)
+{
+	return !workspace_is_occupied(workspace);
+}
+
+/*
+ * Dynamic workspaces, as on macOS: they are added and removed on request
+ * and stay while empty.
+ */
+struct workspace *
+workspaces_add(struct workspace_group *group)
+{
+	assert(group);
+	if (!dynamic()) {
+		return NULL;
+	}
+	char *name = name_for_index(wl_list_length(&group->workspaces));
+	struct workspace *workspace = add_workspace(group, name);
+	free(name);
+	return workspace;
+}
+
+void
+workspaces_remove(struct workspace *workspace)
+{
+	assert(workspace);
+	struct workspace_group *group = workspace->group;
+	if (!dynamic() || wl_list_length(&group->workspaces) < 2) {
+		return;
+	}
+
+	/* Its windows go to the workspace on the left, or on the right */
+	struct workspace *neighbour = wl_container_of(
+		workspace->link.prev == &group->workspaces
+			? workspace->link.next : workspace->link.prev,
+		neighbour, link);
+
+	overlay_finish(&server.seat);
+	if (group->current == workspace) {
+		workspaces_switch_to(neighbour, /* update_focus */ true);
+	}
+	struct view *view;
+	wl_list_for_each(view, &server.views, link) {
+		if (view->workspace == workspace) {
+			view_move_to_workspace(view, neighbour);
+		}
+	}
+	if (group->last == workspace) {
+		group->last = NULL;
+	}
+	destroy_workspace(workspace);
+	group_rename(group);
+}
+
 void
 workspaces_init(void)
 {
 	server.workspaces.ext_manager = wlr_ext_workspace_manager_v1_create(
 		server.wl_display, EXT_WORKSPACES_VERSION);
 
-	server.workspaces.ext_group = wlr_ext_workspace_group_handle_v1_create(
-		server.workspaces.ext_manager, /*caps*/ 0);
-
 	server.workspaces.on_ext_manager.commit.notify = handle_ext_workspace_commit;
 	wl_signal_add(&server.workspaces.ext_manager->events.commit,
 		&server.workspaces.on_ext_manager.commit);
 
-	wl_list_init(&server.workspaces.all);
+	/* Changing either needs a restart */
+	server.workspaces.per_output = rc.workspace_config.per_output;
+	server.workspaces.dynamic = rc.workspace_config.dynamic;
 
-	struct workspace_config *conf;
-	wl_list_for_each(conf, &rc.workspace_config.workspaces, link) {
-		add_workspace(conf->name);
+	wl_list_init(&server.workspaces.groups);
+
+	/*
+	 * Without perOutput the global group is the only one and spans all
+	 * outputs. With it, the global group only holds views that are on
+	 * no output and is not announced to clients.
+	 */
+	server.workspaces.global =
+		group_create(NULL, /* with_ext */ !per_output());
+}
+
+struct workspace *
+workspaces_current(void)
+{
+	if (!per_output()) {
+		return server.workspaces.global->current;
+	}
+	return workspaces_group_for_output(output_nearest_to_cursor())->current;
+}
+
+struct workspace_group *
+workspaces_group_for_output(struct output *output)
+{
+	if (output && output->workspace_group) {
+		return output->workspace_group;
+	}
+	return server.workspaces.global;
+}
+
+bool
+workspace_is_visible(struct workspace *workspace)
+{
+	return workspace && workspace == workspace->group->current;
+}
+
+void
+workspaces_output_added(struct output *output)
+{
+	if (!per_output()) {
+		output->workspace_group = server.workspaces.global;
+		wlr_ext_workspace_group_handle_v1_output_enter(
+			server.workspaces.global->ext_group, output->wlr_output);
+		return;
+	}
+	if (!output->workspace_group) {
+		output->workspace_group = group_create(output, /* with_ext */ true);
+	}
+}
+
+void
+workspaces_output_removed(struct output *output)
+{
+	struct workspace_group *group = output->workspace_group;
+	if (!group) {
+		return;
+	}
+	output->workspace_group = NULL;
+
+	if (!per_output()) {
+		wlr_ext_workspace_group_handle_v1_output_leave(
+			group->ext_group, output->wlr_output);
+		return;
 	}
 
 	/*
-	 * After adding workspaces, check if there is an initial workspace
-	 * selected and set that as the initial workspace.
+	 * Park the views in the global group, keeping their workspace
+	 * index. Rearranging the layout then moves them to the output
+	 * they end up on (see workspaces_view_output_changed()).
 	 */
-	char *initial_name = rc.workspace_config.initial_workspace_name;
-	struct workspace *initial = NULL;
-	struct workspace *first = wl_container_of(
-		server.workspaces.all.next, first, link);
-
-	if (initial_name) {
-		initial = workspace_find_by_name(initial_name);
+	struct workspace_group *global = server.workspaces.global;
+	struct view *view;
+	wl_list_for_each(view, &server.views, link) {
+		if (!view->workspace || view->workspace->group != group) {
+			continue;
+		}
+		struct workspace *target = view->visible_on_all_workspaces
+			? global->current
+			: group_workspace_at(global, workspace_index(view->workspace));
+		view_move_to_workspace(view, target);
 	}
-	if (!initial) {
-		initial = first;
-	}
+	group_destroy(group);
+}
 
-	server.workspaces.current = initial;
-	wlr_scene_node_set_enabled(&initial->tree->node, true);
-	wlr_ext_workspace_handle_v1_set_active(initial->ext_workspace, true);
+void
+workspaces_view_output_changed(struct view *view)
+{
+	if (!per_output() || !view->workspace) {
+		return;
+	}
+	struct workspace_group *target = workspaces_group_for_output(view->output);
+	if (view->workspace->group == target) {
+		return;
+	}
+	struct workspace *workspace = target->current;
+	if (view->adjusting_for_layout_change && !view->visible_on_all_workspaces) {
+		workspace = group_workspace_at(target, workspace_index(view->workspace));
+	}
+	view_move_to_workspace(view, workspace);
 }
 
 /*
@@ -435,16 +799,14 @@ void
 workspaces_switch_to(struct workspace *target, bool update_focus)
 {
 	assert(target);
-	if (target == server.workspaces.current) {
+	struct workspace_group *group = target->group;
+	if (target == group->current) {
 		return;
 	}
 
 	/* Disable the old workspace */
-	wlr_scene_node_set_enabled(
-		&server.workspaces.current->tree->node, false);
-
-	wlr_ext_workspace_handle_v1_set_active(
-		server.workspaces.current->ext_workspace, false);
+	wlr_scene_node_set_enabled(&group->current->tree->node, false);
+	set_active(group->current, false);
 
 	/*
 	 * Move Omnipresent views to new workspace.
@@ -453,7 +815,8 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	 */
 	struct view *view;
 	wl_list_for_each_reverse(view, &server.views, link) {
-		if (view->visible_on_all_workspaces) {
+		if (view->visible_on_all_workspaces
+				&& view->workspace && view->workspace->group == group) {
 			view_move_to_workspace(view, target);
 		}
 	}
@@ -462,29 +825,46 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	wlr_scene_node_set_enabled(&target->tree->node, true);
 
 	/* Save the last visited workspace */
-	server.workspaces.last = server.workspaces.current;
+	group->last = group->current;
 
 	/* Make sure new views will spawn on the new workspace */
-	server.workspaces.current = target;
+	group->current = target;
 
 	struct view *grabbed_view = server.grabbed_view;
-	if (grabbed_view) {
+	if (grabbed_view && grabbed_view->workspace
+			&& grabbed_view->workspace->group == group) {
 		view_move_to_workspace(grabbed_view, target);
 	}
 
 	/*
 	 * Make sure we are focusing what the user sees. Only refocus if
-	 * the focus is not already on an omnipresent view.
+	 * the focus is not already on an omnipresent view. With a group
+	 * per output, focus the topmost window of the new workspace.
 	 */
 	if (update_focus) {
 		struct view *active_view = server.active_view;
-		if (!(active_view && active_view->visible_on_all_workspaces)) {
-			desktop_focus_topmost_view();
+		if (!(active_view && active_view->visible_on_all_workspaces
+				&& active_view->workspace->group == group)) {
+			struct view *topmost = NULL;
+			if (per_output()) {
+				for_each_view(view, &server.views,
+						LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
+					if (view->workspace == target && !view->minimized) {
+						topmost = view;
+						break;
+					}
+				}
+			}
+			if (topmost) {
+				desktop_focus_view(topmost, /*raise*/ true);
+			} else {
+				desktop_focus_topmost_view();
+			}
 		}
 	}
 
 	/* And finally show the OSD */
-	_osd_show();
+	_osd_show(group);
 
 	/*
 	 * Make sure we are not carrying around a
@@ -495,7 +875,7 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 	/* Ensure that only currently visible fullscreen windows hide the top layer */
 	desktop_update_top_layer_visibility();
 
-	wlr_ext_workspace_handle_v1_set_active(target->ext_workspace, true);
+	set_active(target, true);
 
 	show_desktop_reset();
 }
@@ -525,12 +905,13 @@ workspaces_find(struct workspace *anchor, const char *name, bool wrap)
 	if (!name) {
 		return NULL;
 	}
-	struct wl_list *workspaces = &server.workspaces.all;
+	struct workspace_group *group = anchor->group;
+	struct wl_list *workspaces = &group->workspaces;
 
 	if (!strcasecmp(name, "current")) {
 		return anchor;
 	} else if (!strcasecmp(name, "last")) {
-		return server.workspaces.last;
+		return group->last;
 	} else if (!strcasecmp(name, "left")) {
 		return get_prev(anchor, workspaces, wrap);
 	} else if (!strcasecmp(name, "right")) {
@@ -540,23 +921,18 @@ workspaces_find(struct workspace *anchor, const char *name, bool wrap)
 	} else if (!strcasecmp(name, "right-occupied")) {
 		return get_next_occupied(anchor, workspaces, wrap);
 	}
-	return workspace_find_by_name(name);
+	return workspace_find_by_name(group, name);
 }
 
 static void
-destroy_workspace(struct workspace *workspace)
+group_reconfigure(struct workspace_group *group)
 {
-	wlr_scene_node_destroy(&workspace->tree->node);
-	zfree(workspace->name);
-	wl_list_remove(&workspace->link);
+	if (dynamic()) {
+		/* Names follow the positions, the number is up to the user */
+		group_rename(group);
+		return;
+	}
 
-	wlr_ext_workspace_handle_v1_destroy(workspace->ext_workspace);
-	free(workspace);
-}
-
-void
-workspaces_reconfigure(void)
-{
 	/*
 	 * Compare actual workspace list with the new desired configuration to:
 	 *   - Update names
@@ -564,41 +940,39 @@ workspaces_reconfigure(void)
 	 *   - Destroy workspaces if fewer workspace are desired
 	 */
 
-	struct wl_list *workspace_link = server.workspaces.all.next;
+	struct wl_list *workspace_link = group->workspaces.next;
 
 	struct workspace_config *conf;
 	wl_list_for_each(conf, &rc.workspace_config.workspaces, link) {
 		struct workspace *workspace = wl_container_of(
 			workspace_link, workspace, link);
 
-		if (workspace_link == &server.workspaces.all) {
+		if (workspace_link == &group->workspaces) {
 			/* # of configured workspaces increased */
 			wlr_log(WLR_DEBUG, "Adding workspace \"%s\"",
 				conf->name);
-			add_workspace(conf->name);
+			add_workspace(group, conf->name);
 			continue;
 		}
 		if (strcmp(workspace->name, conf->name)) {
 			/* Workspace is renamed */
 			wlr_log(WLR_DEBUG, "Renaming workspace \"%s\" to \"%s\"",
 				workspace->name, conf->name);
-			xstrdup_replace(workspace->name, conf->name);
-			wlr_ext_workspace_handle_v1_set_name(
-				workspace->ext_workspace, workspace->name);
+			set_name(workspace, conf->name);
 		}
 		workspace_link = workspace_link->next;
 	}
 
-	if (workspace_link == &server.workspaces.all) {
+	if (workspace_link == &group->workspaces) {
 		return;
 	}
 
 	/* # of configured workspaces decreased */
 	overlay_finish(&server.seat);
 	struct workspace *first_workspace =
-		wl_container_of(server.workspaces.all.next, first_workspace, link);
+		wl_container_of(group->workspaces.next, first_workspace, link);
 
-	while (workspace_link != &server.workspaces.all) {
+	while (workspace_link != &group->workspaces) {
 		struct workspace *workspace = wl_container_of(
 			workspace_link, workspace, link);
 
@@ -612,12 +986,12 @@ workspaces_reconfigure(void)
 			}
 		}
 
-		if (server.workspaces.current == workspace) {
+		if (group->current == workspace) {
 			workspaces_switch_to(first_workspace,
 				/* update_focus */ true);
 		}
-		if (server.workspaces.last == workspace) {
-			server.workspaces.last = first_workspace;
+		if (group->last == workspace) {
+			group->last = first_workspace;
 		}
 
 		workspace_link = workspace_link->next;
@@ -626,12 +1000,27 @@ workspaces_reconfigure(void)
 }
 
 void
+workspaces_reconfigure(void)
+{
+	if (rc.workspace_config.per_output != server.workspaces.per_output
+			|| rc.workspace_config.dynamic != server.workspaces.dynamic) {
+		wlr_log(WLR_ERROR, "<desktops perOutput=\"\" dynamic=\"\"> "
+			"changes take effect after a restart");
+	}
+	struct workspace_group *group;
+	wl_list_for_each(group, &server.workspaces.groups, link) {
+		group_reconfigure(group);
+	}
+}
+
+void
 workspaces_destroy(void)
 {
-	struct workspace *workspace, *tmp;
-	wl_list_for_each_safe(workspace, tmp, &server.workspaces.all, link) {
-		destroy_workspace(workspace);
+	struct workspace_group *group, *tmp;
+	wl_list_for_each_safe(group, tmp, &server.workspaces.groups, link) {
+		group_destroy(group);
 	}
-	assert(wl_list_empty(&server.workspaces.all));
+	assert(wl_list_empty(&server.workspaces.groups));
+	server.workspaces.global = NULL;
 	wl_list_remove(&server.workspaces.on_ext_manager.commit.link);
 }

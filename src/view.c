@@ -205,7 +205,7 @@ view_matches_query(struct view *view, struct view_query *query)
 
 	if (query->desktop) {
 		const char *view_workspace = view->workspace->name;
-		struct workspace *current = server.workspaces.current;
+		struct workspace *current = view->workspace->group->current;
 
 		if (!strcasecmp(query->desktop, "other")) {
 			/* "other" means the view is NOT on the current desktop */
@@ -271,7 +271,7 @@ view_matches_criteria(struct view *view, enum lab_view_criteria criteria)
 		return false;
 	}
 	if (criteria & LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
-		if (view->workspace != server.workspaces.current) {
+		if (!workspace_is_visible(view->workspace)) {
 			return false;
 		}
 	}
@@ -454,6 +454,7 @@ view_discover_output(struct view *view, struct wlr_box *geometry)
 
 	if (output && output != view->output) {
 		view->output = output;
+		workspaces_view_output_changed(view);
 		return true;
 	}
 
@@ -495,6 +496,7 @@ view_set_output(struct view *view, struct output *output)
 		return;
 	}
 	view->output = output;
+	workspaces_view_output_changed(view);
 	/* Show fullscreen views above top-layer */
 	if (view->fullscreen) {
 		desktop_update_top_layer_visibility();
@@ -1801,6 +1803,7 @@ view_adjust_for_layout_change(struct view *view)
 	}
 
 	view_update_outputs(view);
+	workspaces_view_output_changed(view);
 	view->adjusting_for_layout_change = false;
 }
 

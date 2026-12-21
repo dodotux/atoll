@@ -254,11 +254,12 @@ struct server {
 
 	/* Workspaces */
 	struct {
-		struct wl_list all;  /* struct workspace.link */
-		struct workspace *current;
-		struct workspace *last;
+		struct wl_list groups;  /* struct workspace_group.link */
+		/* Spans all outputs, or holds views on no output (perOutput) */
+		struct workspace_group *global;
+		bool per_output;
+		bool dynamic;
 		struct wlr_ext_workspace_manager_v1 *ext_manager;
-		struct wlr_ext_workspace_group_handle_v1 *ext_group;
 		struct {
 			struct wl_listener layout_output_added;
 		} on;

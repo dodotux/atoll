@@ -204,6 +204,9 @@
     Or:
     <desktops number="4" popupTime="500" prefix="ws" />
 
+    Workspaces of their own on every output, added and removed by the user:
+    <desktops perOutput="yes" dynamic="yes" />
+
     popupTime defaults to 1000 so could be left out.
     Set to 0 to completely disable the workspace OSD.
 

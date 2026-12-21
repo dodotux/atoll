@@ -37,6 +37,7 @@
 #include "regions.h"
 #include "session-lock.h"
 #include "view.h"
+#include "workspaces.h"
 #include "view-fx.h"
 #include "xwayland.h"
 
@@ -294,6 +295,7 @@ handle_output_destroy(struct wl_listener *listener, void *data)
 {
 	struct output *output = wl_container_of(listener, output, destroy);
 	struct seat *seat = &server.seat;
+	workspaces_output_removed(output);
 	regions_evacuate_output(output);
 	regions_destroy(seat, &output->regions);
 	if (seat->overlay.active.output == output) {
@@ -432,8 +434,7 @@ add_output_to_layout(struct output *output)
 			layout_output, output->scene_output);
 	}
 
-	wlr_ext_workspace_group_handle_v1_output_enter(
-		server.workspaces.ext_group, output->wlr_output);
+	workspaces_output_added(output);
 
 	/* (Re-)create regions from config */
 	regions_reconfigure_output(output);
@@ -919,8 +920,7 @@ output_config_apply(struct wlr_output_configuration_v1 *config)
 		} else if (was_in_layout) {
 			regions_evacuate_output(output);
 
-			wlr_ext_workspace_group_handle_v1_output_leave(
-				server.workspaces.ext_group, output->wlr_output);
+			workspaces_output_removed(output);
 
 			/*
 			 * wlr_output_layout_remove() only unbinds the

@@ -17,6 +17,8 @@ struct output {
 	struct wlr_scene_tree *cycle_osd_tree;
 	struct wlr_scene_tree *session_lock_tree;
 	struct wlr_scene_buffer *workspace_osd;
+	/* The workspaces this output shows, while it is in the layout */
+	struct workspace_group *workspace_group;
 
 	/* In output-relative scene coordinates */
 	struct wlr_box usable_area;

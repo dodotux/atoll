@@ -313,7 +313,7 @@ Actions are used in menus and keyboard/mouse bindings.
 	Resizes active window size to width and height of the output when the
 	window size exceeds the output size.
 
-*<action name="GoToDesktop" to="value" wrap="yes" toggle="no" />*
+*<action name="GoToDesktop" to="value" wrap="yes" add="yes" toggle="no" />*
 	Switch to workspace.
 
 	*to* The workspace to switch to. Supported values are "current", "last",
@@ -321,12 +321,18 @@ Actions are used in menus and keyboard/mouse bindings.
 	workspace or its index (starting at 1) as configured in rc.xml.
 
 	*wrap* [yes|no] Wrap around from last desktop to first, and vice
-	versa. Default is yes.
+	versa. Default is yes. With <desktops dynamic>, workspaces never
+	wrap, and "right" from the last workspace adds a new one unless the
+	last workspace is empty.
+
+	*add* [yes|no] With <desktops dynamic>, whether "right" from the last
+	workspace may add one. Default is yes; a mouse wheel binding would
+	rather say no.
 
 	*toggle* [yes|no] Toggle to “last” if already on the workspace that
 	would be the actual destination. Default is no.
 
-*<action name="SendToDesktop" to="value" follow="yes" wrap="yes" />*
+*<action name="SendToDesktop" to="value" follow="yes" wrap="yes" add="yes" />*
 	Send active window to workspace.
 
 	*to* The workspace to send the window to. Supported values are the same
@@ -336,7 +342,21 @@ Actions are used in menus and keyboard/mouse bindings.
 	Default is yes.
 
 	*wrap* [yes|no] Wrap around from last desktop to first, and vice
-	versa. Default is yes.
+	versa. Default is yes. With <desktops dynamic>, the same as for
+	GoToDesktop.
+
+	*add* [yes|no] The same as for GoToDesktop.
+
+*<action name="AddDesktop" follow="yes" />*
+	With <desktops dynamic>, add a workspace at the end of the workspaces
+	of the output nearest to the cursor.
+
+	*follow* [yes|no] Also switch to the new workspace. Default is yes.
+
+*<action name="RemoveDesktop" />*
+	With <desktops dynamic>, remove the current workspace of the output
+	nearest to the cursor. Its windows move to the workspace on its left,
+	or on its right for the first one. The only workspace stays.
 
 *<action name="VirtualOutputAdd" output_name="value" />*
 	Add virtual output (headless backend).

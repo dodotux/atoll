@@ -5,6 +5,7 @@
 #include <signal.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <wlr/backend/headless.h>
 #include <wlr/backend/multi.h>
 #include <wlr/config.h>
@@ -405,7 +406,7 @@ handle_renderer_lost(struct wl_listener *listener, void *data)
 {
 	wlr_log(WLR_INFO, "Re-creating renderer after GPU reset");
 
-	struct wlr_renderer *renderer = wlr_renderer_autocreate(server.backend);
+	struct wlr_renderer *renderer = fx_renderer_create(server.backend);
 	if (!renderer) {
 		wlr_log(WLR_ERROR, "Unable to create renderer");
 		return;
@@ -559,9 +560,15 @@ server_init(void)
 	 * The renderer is responsible for defining the various pixel formats it
 	 * supports for shared memory, this configures that for clients.
 	 */
-	server.renderer = wlr_renderer_autocreate(server.backend);
+	/*
+	 * The scene graph is rendered by SceneFX, which needs its own GLES2
+	 * renderer: a pixman or Vulkan renderer from wlr_renderer_autocreate()
+	 * cannot draw its effects.
+	 */
+	server.renderer = fx_renderer_create(server.backend);
 	if (!server.renderer) {
-		wlr_log(WLR_ERROR, "unable to create renderer");
+		wlr_log(WLR_ERROR, "unable to create the SceneFX renderer "
+			"(it needs GLES2)");
 		exit(EXIT_FAILURE);
 	}
 

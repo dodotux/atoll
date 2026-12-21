@@ -42,6 +42,12 @@ get_node_type(struct wlr_scene_node *node)
 			return "surface";
 		}
 		return "buffer";
+	case WLR_SCENE_NODE_SHADOW:
+		return "shadow";
+	case WLR_SCENE_NODE_OPTIMIZED_BLUR:
+		return "optimized-blur";
+	case WLR_SCENE_NODE_BLUR:
+		return "blur";
 	}
 	return "error";
 }

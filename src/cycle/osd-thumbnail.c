@@ -73,6 +73,11 @@ render_node(struct wlr_render_pass *pass,
 		/* should be unreached */
 		wlr_log(WLR_ERROR, "ignoring rect");
 		break;
+	case WLR_SCENE_NODE_SHADOW:
+	case WLR_SCENE_NODE_OPTIMIZED_BLUR:
+	case WLR_SCENE_NODE_BLUR:
+		/* SceneFX effects are not drawn into window thumbnails */
+		break;
 	}
 }
 

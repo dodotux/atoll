@@ -161,6 +161,10 @@ subdir('protocols')
 labwc_deps = [
   server_protos,
   wayland_server,
+  # SceneFX renders the scene graph (rounded corners, shadows). It must come
+  # before wlroots: libscenefx exports the same wlr_scene_* symbols and the
+  # dynamic linker takes the first library that provides them.
+  dependency('scenefx-0.5', version: '>=0.5.0'),
   wlroots,
   xkbcommon,
 	xcb_ewmh,

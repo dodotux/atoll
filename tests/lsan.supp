@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Leaks LeakSanitizer reports in libraries that are not ours, set aside for tests/asan-run.sh. labwc's own
+# list (scripts/asan_leak_suppressions) names the same two: fontconfig's caches and Mesa's EGL state live
+# until the process ends.
+leak:libfontconfig.so
+leak:libEGL_mesa.so

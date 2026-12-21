@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 The Dodotux authors
+#
+# The checks of the pre-commit hook, for the whole tree. The core's job (.github/workflows/checks.yml,
+# the same in every Dodotux repository: shellcheck, the text rules, a secret scan of the history, the
+# foreign branch vouched for by labwc's repository, the pin of the core, the tests of the hooks and of the
+# core's tools) runs as part of this workflow; Atoll's own steps follow: tools/check-atoll.sh on every file
+# git knows (no wlroots scene header, the SPDX line of the program's files of our own) and its tests.
+name: lint
+
+on:
+  push:
+    # Not main: a release moves it only to a commit already green on dev and on its tag.
+    branches: [dev]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No concurrency group: a run is never cancelled by a later push or a manual start, so a release never
+# waits for a run that will not come.
+
+jobs:
+  core:
+    uses: ./.github/workflows/checks.yml
+    secrets: inherit
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history: the foreign branch, origin/labwc, tells labwc's files from ours.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Atoll's checks of its files
+        run: |
+          F=$(sh tools/foreign-history.sh ref)
+          B=$(sh tools/foreign-history.sh base)
+          [ -n "$F" ] || { echo "no foreign branch: checks.conf names labwc, which this checkout lacks" >&2; exit 2; }
+          git ls-files | sh tools/check-atoll.sh . "$F" "$B"
+      - name: Tests of those checks
+        run: tools/test-check-atoll.sh

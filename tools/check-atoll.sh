@@ -16,6 +16,8 @@
 #     meson.build and meson_options.txt. A file of labwc's, one the foreign commits hold at that path, is
 #     left as labwc wrote it. tools/, .githooks/, scripts/ and the workflows are left out: most of tools/
 #     is the check core, whose own tests commit files without the line.
+#   - labwc_base in meson.build, the labwc release atoll --version names, is the version meson.build of a
+#     foreign commit says: raised when a release is merged, and not before.
 # The paths come on stdin, one a line, relative to ROOT; a path that is not there was deleted and is
 # skipped. A name git quotes (it starts with ") is refused: name files in plain ASCII. FOREIGN is a commit
 # of the foreign branch (tools/foreign-history.sh ref, base); with none, every file is ours.
@@ -46,6 +48,9 @@ foreign() {
 	return 1
 }
 
+# The version the project() call of the meson.build on stdin says.
+says() { sed -n "/^project(/,/^)/s/^  version: '\([^']*\)',\$/\1/p"; }
+
 while IFS= read -r f; do
 	case $f in
 	'') continue ;;
@@ -60,6 +65,19 @@ while IFS= read -r f; do
 		fi
 		;;
 	esac
+	if [ "$f" = meson.build ] && [ "$#" -gt 0 ]; then
+		ours=$(sed -n "s/^labwc_base = '\([^']*\)'\$/\1/p" "$p")
+		theirs=
+		for c in "$@"; do
+			v=$(git show "$c:meson.build" 2>/dev/null | says)
+			[ -n "$v" ] || die "meson.build of the foreign commit $c says no version: checked nothing"
+			theirs="$theirs $v"
+		done
+		case "$theirs " in
+		*" ${ours:-none} "*) ;;
+		*) refuse "$f: labwc_base is '$ours', the labwc release it stands on is$theirs" ;;
+		esac
+	fi
 	kind=
 	case $f in
 	meson.build | meson_options.txt | meson.options) kind=source ;;

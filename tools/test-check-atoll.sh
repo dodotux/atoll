@@ -145,6 +145,34 @@ put src/c.py "# SPDX-License-Identifier: GPL-2.0-or-later
 #include <wlr/types/wlr_scene.h>"
 case_ "the include in a file that is not C: pass" 0 "src/c.py"
 
+echo "== the labwc release"
+# Two foreign commits more, saying a version as labwc's meson.build does, and an own meson.build.
+theirs() {
+	printf "project(\n  'labwc',\n  'c',\n  version: '%s',\n)\nx = dependency('x',\n  version: '9.9.9',\n)\n" "$1" >"$up/meson.build"
+	git --work-tree="$up" add -A
+	git --work-tree="$up" commit -q -m "$1"
+	git rev-parse HEAD
+}
+r1=$(theirs 0.20.3)
+r2=$(theirs 0.20.4)
+base() { put meson.build "# SPDX-License-Identifier: GPL-2.0-only
+project(
+  'atoll',
+  version: '0.1.0',
+)
+$1"; }
+fresh
+base "labwc_base = '0.20.3'"
+case_ "labwc_base is the release of the foreign commit: pass" 0 "meson.build" "" "$r1"
+case_ "during a merge, still the release before: pass" 0 "meson.build" "" "$r2" "$r1"
+case_ "labwc_base left behind after a merge: refused" 1 "meson.build" "labwc_base is '0.20.3', the labwc release it stands on is 0.20.4 0.20.4" "$r2" "$r2"
+case_ "no foreign commit: labwc_base is not judged" 0 "meson.build"
+base "labwc_base = '9.9.9'"
+case_ "a version of a dependency there is not the release: refused" 1 "meson.build" "labwc_base is '9.9.9'" "$r1"
+base "# no base"
+case_ "no labwc_base: refused" 1 "meson.build" "labwc_base is ''" "$r1"
+case_ "a foreign commit whose meson.build says no version: could not check" 2 "meson.build" "says no version" "$v1"
+
 echo "== usage"
 fresh
 put '"src/q.c' "int q;"

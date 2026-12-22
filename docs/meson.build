@@ -2,13 +2,12 @@ scdoc = find_program('scdoc', required: get_option('man-pages'))
 
 if scdoc.found()
   manpages = [
-    'labwc.1',
-    'labwc-actions.5',
-    'labwc-config.5',
-    'labwc-menu.5',
-    'labwc-theme.5',
-    'labwc-philosophy.7',
-    'labnag.1',
+    'atoll.1',
+    'atoll-actions.5',
+    'atoll-config.5',
+    'atoll-menu.5',
+    'atoll-theme.5',
+    'atoll-nag.1',
   ]
   foreach manpage : manpages
     markdown = manpage + '.scd'

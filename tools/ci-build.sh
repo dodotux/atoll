@@ -59,7 +59,8 @@ docker run --rm $device -v "$work:/src:ro" -e CI="${CI:-}" -e ATOLL_COMMIT="$com
 	meson setup /tmp/build /src --werror -Dbuildtype=debugoptimized >/dev/null
 	meson compile -C /tmp/build
 	meson install -C /tmp/build >/dev/null
+	meson install -C /tmp/build --destdir /tmp/root >/dev/null
 	echo "--- the tests on the installed compositor"
-	sh /src/tests/test.sh
+	ATOLL_ROOT=/tmp/root sh /src/tests/test.sh
 '
 echo "ci-build: built and tested"

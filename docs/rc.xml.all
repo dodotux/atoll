@@ -5,7 +5,7 @@
   Values for [yes|no] can be replaced by [true|false], [on|off] or [1|0].
 -->
 
-<labwc_config>
+<atoll_config>
 
   <core>
     <decoration>server</decoration>
@@ -18,9 +18,9 @@
     <xwaylandPersistence>no</xwaylandPersistence>
     <primarySelection>yes</primarySelection>
     <!--
-      # See labwc-config(5) for details
+      # See atoll-config(5) for details
       <promptCommand></promptCommand>
-      # See labwc-config(5) for details
+      # See atoll-config(5) for details
       <errorCommand></errorCommand>
     -->
   </core>
@@ -38,7 +38,7 @@
   <theme>
     <!-- <name>Numix</name> -->
     <!-- <icon>breeze</icon> -->
-    <fallbackAppIcon>labwc</fallbackAppIcon>
+    <fallbackAppIcon>application-x-executable</fallbackAppIcon>
     <titlebar>
       <layout>icon:iconify,max,close</layout>
       <showTitle>yes</showTitle>
@@ -99,7 +99,7 @@
   <!--
     Many other kinds of content are supported in the window switcher like below.
     Some contents are fixed-length and others are variable-length.
-    See "man 5 labwc-config" for details.
+    See "man 5 atoll-config" for details.
 
     <windowSwitcher preview="no" outlines="no">
       <osd show="yes" />
@@ -113,9 +113,9 @@
       </fields>
     </windowSwitcher>
 
-    custom format - (introduced in 0.7.2)
+    custom format - (introduced in labwc 0.7.2)
     It allows one to replace all the above "fields" with one line, using a
-    printf style format. For field explanations, see "man 5 labwc-config".
+    printf style format. For field explanations, see "man 5 atoll-config".
 
     The example below would print "foobar", then type of window (wayland, X),
     then state of window (M/m/F), then output (shows if more than 1 active),
@@ -217,7 +217,7 @@
 
     Use GoToDesktop left | right to switch workspaces.
     Use SendToDesktop left | right to move windows.
-    See man labwc-actions for further information.
+    See man atoll-actions for further information.
   -->
   <desktops>
     <popupTime>1000</popupTime>
@@ -253,7 +253,7 @@
   -->
 
   <!--
-    Keybind actions are specified in labwc-actions(5)
+    Keybind actions are specified in atoll-actions(5)
     The following keybind modifiers are supported:
       W - window/super/logo
       A - alt
@@ -286,7 +286,7 @@
       <action name="PreviousWindow" />
     </keybind>
     <keybind key="W-Return">
-      <action name="Execute" command="lab-sensible-terminal" />
+      <action name="Execute" command="atoll-sensible-terminal" />
     </keybind>
     <keybind key="A-F4">
       <action name="Close" />
@@ -756,4 +756,4 @@
     <useFilter>yes</useFilter>
   </magnifier>
 
-</labwc_config>
+</atoll_config>

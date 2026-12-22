@@ -1,8 +1,8 @@
-labwc-theme(5)
+atoll-theme(5)
 
 # NAME
 
-labwc - theme files
+atoll - theme files
 
 # THEME
 
@@ -24,15 +24,15 @@ When $XDG_DATA_HOME is defined, it replaces (rather than augments)
 $HOME/.local/share. The same is the case for $XDG_DATA_DIRS and /usr/share/.
 
 Choosing a theme is done by editing the <name> key in the <theme> section of
-the rc.xml configuration file (labwc-config(5)).
+the rc.xml configuration file (atoll-config(5)).
 
 A theme consists of a themerc file and optionally some titlebar icons (referred
 to as buttons).
 
 Theme settings specified in themerc can be overridden by creating a
 'themerc-override' file in the configuration directory, which is normally
-$HOME/.config/labwc/ but can be a few other locations as described in
-labwc-config(5).
+$HOME/.config/atoll/ but can be a few other locations as described in
+atoll-config(5).
 
 # DATA TYPES
 
@@ -52,7 +52,7 @@ labwc-config(5).
 	- #rrggbb aaa (same but with decimal alpha value percentage)
 	- #rrggbbaa (same but with inline alpha value in hex encoding)
 	- #rgb (hexadecimal RGB values where #fff is shorthand for #f0f0f0)
-	  (since 0.9.0)
+	  (since labwc 0.9.0)
 
 	Note: the #rrggbb aaa notation is deprecated starting from
 	labwc 0.7.2 and may be removed in future releases.
@@ -182,7 +182,7 @@ hover icon, like *close_hover-active.svg*.
 Openbox only supports hover effects rendered behind buttons which makes sense
 for the xbm format, but not for others. For reference, these are defined by
 *window.active|inactive.button.STATE.bg* where *STATE* can be any of *pressed*,
-*hover* and *disabled*. These are not (yet) supported by labwc and are mentioned
+*hover* and *disabled*. These are not (yet) supported by atoll and are mentioned
 here for comparison only.
 
 *window.button.hover.bg.color*
@@ -574,4 +574,4 @@ The handle is the window edge decoration at the bottom of the window.
 
 # SEE ALSO
 
-labwc(1), labwc-config(5), labwc-actions(5)
+atoll(1), atoll-config(5), atoll-actions(5)

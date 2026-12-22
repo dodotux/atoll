@@ -25,6 +25,8 @@
 #     a prompt are shown by atoll-nag. Both helpers are Atoll's own programs.
 #   - The strings of the installed programs name labwc only where a format does (the theme directory, the
 #     root element), as the release Atoll stands on, and as names from the source in assertions.
+#   - No file of meson install has labwc's name, and the installed texts name labwc only where they mean it.
+#     ATOLL_ROOT, given by tools/ci-build.sh, is the plain build installed into a directory of its own.
 # Not seen here: the title and the app id of the window Atoll opens in when it runs inside another
 # compositor. wlroots sends them with the first frame, and on software GLES2 there is none.
 # Exit status 0 when every check passes, 2 when it could not test.
@@ -173,4 +175,19 @@ for p in atoll atoll-nag; do
 			grep -vxF -e '%s/%s/%s/labwc/%s' -e .labwc_config -e "labwc $base${short:+, $short}" \
 				-e build_theme_path_labwc -e ../../src/clients/labnag.c -e ../../../src/clients/labnag.c)"
 done
+
+echo "--- names, installed files"
+files() { (cd "$ATOLL_ROOT" && find . -type f | sort); }
+if [ -z "${ATOLL_ROOT:-}" ] || ! files | grep -q '/bin/atoll$'; then
+	echo "names: ATOLL_ROOT does not name an installed tree" >&2
+	exit 2
+fi
+check "no installed file has labwc's name" "" "$(files | grep -iE 'labwc|labnag|lab-sens')"
+# What a text may say: the theme directory, the other root elements, a version or a link of labwc's, and
+# that Atoll is its fork. Programs are read above, catalogues of translations are labwc's;
+# the escapes of a man page are dropped.
+allowed='<theme-name>/labwc/$|<labwc_config> and <openbox_config>|labwc 0\.[0-9]+\.[0-9]+|//github\.com/labwc/labwc/|//labwc\.github\.io/|a fork of labwc'
+check "the installed texts name labwc only where they mean it" "" "$(cd "$ATOLL_ROOT" &&
+	grep -rniE --exclude='*.mo' --exclude-dir=bin 'labwc|labnag|lab-sens' . |
+	sed 's/\\&//g; s/\\-/-/g' | grep -vE "$allowed")"
 exit $result

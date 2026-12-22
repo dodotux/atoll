@@ -334,7 +334,12 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 
 	/* Remember the focused view to restore it on unlock */
 	manager->last_active_view = server.active_view;
-	seat_focus_surface(&server.seat, NULL);
+	/*
+	 * Not seat_focus_surface(): it leaves the keyboard with a layer surface
+	 * that has it exclusively (a launcher) and with an open popup's grab,
+	 * until the lock screen shows its surface
+	 */
+	seat_focus_lock_surface(&server.seat, NULL);
 	/* After the focus left the window, so that the window keeps its layout */
 	keyboard_layout_lock(/* first */ !replacing);
 

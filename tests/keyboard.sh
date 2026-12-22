@@ -5,7 +5,7 @@
 # Test of patch 0008: the dodo_keyboard_layout_v1 protocol, the SetKeyboardLayout action and
 # <layoutOnLock>. Run by test.sh after the SceneFX checks, with its environment (headless, software
 # GLES2). keyboard.py is the client; its bindings are made here from the protocol of this tree,
-# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Labwc runs eight times:
+# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Labwc runs nine times:
 #   window  layouts us,ru,ua, <layoutScope>window</layoutScope>, <layoutOnLock>0</layoutOnLock>:
 #           the state on bind (before any switch the previous layout is the next one), last in a
 #           window that has not switched yet, set and set_relative from one client
@@ -34,7 +34,11 @@
 #   overview  us,ru, window scope, <layoutOnLock>0</layoutOnLock>, the session locked while the desktop
 #           overview is open, as an idle timer does: the window under the lock gets no keys, it gets
 #           them again after the unlock, and a desktop changed behind the overview does not bring the
-#           layout of its window to the lock screen.
+#           layout of its window to the lock screen;
+#   grab    us, the session locked while something else holds the keyboard: a program with its context
+#           menu open (popup-window.py, a popup with a grab) and a launcher (fuzzel, a layer surface
+#           with exclusive keyboard interactivity). Neither gets a key typed under the lock, the menu
+#           is closed, and the program gets the keys again after the unlock.
 # Headless labwc has no physical keyboard: the layout is that of the keyboard group itself, which
 # only labwc and the protocol see (programs type with the layout of their own keyboard). What reaches
 # it only through a physical keyboard (grp:* toggles, Caps Lock, a switch through a member of the
@@ -178,6 +182,35 @@ if [ "$MODE" = overview ]; then
 	check "unlocked: the layout of the window there" "1" "$(cur)"
 	echo DONE; labwc --exit; exit
 fi
+if [ "$MODE" = grab ]; then
+	# the pause lets the program take the keymap of wtype's keyboard: without it the first key may be lost
+	say() { wtype -s 300 "$1" -k Return; sleep 0.4; }
+	menu() { cat "$RUN/menu.popup" "$RUN/menu.keys" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
+	launcher() { if kill -0 "$launcher" 2>/dev/null; then echo "open, printed '$(cat "$RUN/launcher")'"; else echo "gone, printed '$(cat "$RUN/launcher")'"; fi; }
+	python3 -I "$HERE/popup-window.py" menu 2>/dev/null & window=$!
+	windows 1
+	say 1234
+	check "context menu open: its program gets the keys" "open 5" "$(menu)"
+	lock
+	say 1234
+	check "locked with a context menu open: its program gets no keys, the menu is closed" "closed 5" "$(menu)"
+	unlock
+	say 1234
+	check "unlocked: the program gets the keys again" "closed 10" "$(menu)"
+	kill "$window"; windows 0
+	fuzzel --dmenu < /dev/null > "$RUN/launcher" 2>/dev/null & launcher=$!
+	sleep 1
+	say before
+	check "launcher open: it gets the keys" "gone, printed 'before'" "$(launcher)"
+	fuzzel --dmenu < /dev/null > "$RUN/launcher" 2>/dev/null & launcher=$!
+	sleep 1
+	check "launcher open again" "open, printed ''" "$(launcher)"
+	lock
+	say secret
+	check "locked with a launcher open: it gets no keys" "" "$(cat "$RUN/launcher")"
+	unlock
+	echo DONE; labwc --exit; exit
+fi
 if [ "$MODE" = global ]; then
 	# (0, previous 2) before the lock: not the next layout a fresh start would give. On the lock
 	# screen keys go to 2, then on to 1, so the lock screen's own last layout (1) is neither
@@ -306,7 +339,7 @@ labwc --exit
 EOF
 
 result=0
-for MODE in window global plain one bad variants five overview; do
+for MODE in window global plain one bad variants five overview grab; do
 	desktops=
 	case $MODE in
 		window) layouts=us,ru,ua; keyboard='<layoutScope>window</layoutScope><layoutOnLock>0</layoutOnLock>' ;;
@@ -316,6 +349,7 @@ for MODE in window global plain one bad variants five overview; do
 		bad) layouts=us,,ru; variants=,intl; keyboard='<layoutOnLock>x</layoutOnLock>' ;;
 		variants) layouts=us,us,ru; variants=,intl; keyboard='' ;;
 		five) layouts=us,ru,ua,de,fr; variants=,,,neo; keyboard='' ;;
+		grab) layouts=us; keyboard='' ;;
 		overview) layouts=us,ru; desktops='<desktops number="2" prefix="" popupTime="0"/>'
 			keyboard='<layoutScope>window</layoutScope><layoutOnLock>0</layoutOnLock>' ;;
 	esac

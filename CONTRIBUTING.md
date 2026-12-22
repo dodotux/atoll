@@ -89,8 +89,10 @@ git push --atomic origin labwc dev
 
 Stop if it doesn't say "go on". labwc sometimes makes a release beside its main
 line, as 0.9.8 was. The next release from the main line wouldn't contain it, and
-GitHub would then refuse to move the `labwc` branch. Skip such a release, close its
-issue, and cherry-pick the fixes we need.
+GitHub would then refuse to move the `labwc` branch. Skip such a release: add it to
+`labwc_skipped` in `meson.build`, say why in the commit, and cherry-pick the fixes
+we need. The watch opens the issue about a release again until it is merged or
+skipped there, so closing the issue is not enough.
 
 Push both branches together, as `--atomic` does. With only `dev` pushed, CI would
 take labwc's new commits for ours.

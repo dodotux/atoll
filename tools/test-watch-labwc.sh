@@ -56,16 +56,17 @@ git init -q "$work/up"
 git -C "$work/up" -c user.name=t -c user.email=t@example.org -c commit.gpgsign=false commit -q --allow-empty -m one
 printf '[url "%s"]\n\tinsteadOf = https://example.invalid/labwc\n' "$work/up" >"$work/home/.gitconfig"
 
-# <labwc_base> <issues as JSON> <tags...>: run the watch on that
+# <labwc_base> <issues as JSON> <tags...>: run the watch on that, with the line of labwc_skipped in $skipped
+skipped='labwc_skipped = []'
 watch() {
-	printf "project('atoll')\nlabwc_base = '%s'\n" "$1" >"$work/tree/meson.build"
+	printf "project('atoll')\nlabwc_base = '%s'\n%s\n" "$1" "$skipped" >"$work/tree/meson.build"
 	printf '%s\n' "$2" >"$work/issues"
 	shift 2
 	git -C "$work/up" tag -l | while IFS= read -r t; do git -C "$work/up" tag -d "$t" >/dev/null; done
 	for t in "$@"; do git -C "$work/up" -c tag.gpgsign=false tag "$t"; done
 	rm -f "$work/log" "$work/body" "$work/label"
 	out=$(HOME="$work/home" STUB="$work" PATH="$work/bin:$PATH" GIT_ALLOW_PROTOCOL=file sh "$work/tree/tools/watch-labwc.sh" 2>&1) && rc=0 || rc=$?
-	did=$(sed -n 's/^issue create .*--title \(.*\) --body-file .*/open \1/p; s/^issue close \([0-9]*\) .*/close \1/p' "$work/log" 2>/dev/null | tr '\n' ';')
+	did=$(sed -n 's/^issue create .*--title \(.*\) --body-file .*/open \1/p; s/^issue close \([0-9]*\) .*/close \1/p; s/^issue reopen \([0-9]*\) .*/reopen \1/p' "$work/log" 2>/dev/null | tr '\n' ';')
 }
 # <label> <want exit> <what gh did> [text of the output]
 expect() {
@@ -77,18 +78,41 @@ issue() { printf '{"number":%s,"state":"%s","labels":["%s"],"title":"labwc %s is
 old="[$(issue 4 OPEN 0.20.4)]"
 
 watch 0.20.3 '[]' 0.9.8 0.20.2 0.20.3
-expect "the newest release is the base: nothing opened" 0 "" "labwc 0.20.3 is the newest release"
+expect "the newest release is the base: nothing opened" 0 "" "no release of labwc above 0.20.3"
 watch 0.20.3 '[]' 0.9.8 0.20.3 0.20.4
 expect "a newer release: an issue" 0 "open labwc 0.20.4 is released (Atoll stands on 0.20.3);"
 if [ "$(cat "$work/body" 2>/dev/null)" = "https://github.com/labwc/labwc/releases/tag/0.20.4
 
-How a release is merged: CONTRIBUTING.md, \"Merging a labwc release\".
-The watch closes this issue when labwc_base in meson.build is 0.20.4." ]; then echo "PASS the issue links the release and the recipe"
+How a release is merged, and how one is skipped: CONTRIBUTING.md, \"Merging a labwc release\".
+This issue follows meson.build: it closes when labwc_base is 0.20.4 or labwc_skipped names it, and opens
+again if it is closed before." ]; then echo "PASS the issue links the release and the recipe"
 else echo "FAIL the issue links the release and the recipe: $(tr '\n' ' ' <"$work/body")"; failures=$((failures + 1)); fi
 if grep -q '^## Merging a labwc release$' "$root/CONTRIBUTING.md"; then echo "PASS the recipe is where the issue says"
 else echo "FAIL the recipe is where the issue says"; failures=$((failures + 1)); fi
 watch 0.20.3 "[$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4
-expect "its issue closed by a person: not opened again" 0 ""
+expect "its issue closed, the release neither merged nor skipped: the same one opened again" 0 "reopen 4;"
+watch 0.20.3 "[$(issue 9 CLOSED 0.20.4),$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4
+expect "two of its issues closed: the newer opened again" 0 "reopen 9;"
+watch 0.20.3 "[$(issue 9 CLOSED 0.20.4),$(issue 4 OPEN 0.20.4)]" 0.20.3 0.20.4
+expect "one closed and one open: nothing done" 0 ""
+watch 0.20.3 "[$(issue 9 OPEN 0.20.4),$(issue 4 OPEN 0.20.4)]" 0.20.3 0.20.4
+expect "two open for one release: one closed" 0 "close 4;"
+skipped="labwc_skipped = ['0.20.4']"
+watch 0.20.3 "$old" 0.20.3 0.20.4
+expect "the release skipped: its issue closed, none opened" 0 "close 4;" "above 0.20.3 but the skipped 0.20.4"
+watch 0.20.3 "[$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4 0.21.0
+expect "a release above the skipped one: an issue" 0 "open labwc 0.21.0 is released (Atoll stands on 0.20.3);"
+skipped="labwc_skipped = ['0.20.4', '0.20.6']"
+watch 0.20.3 '[]' 0.20.3 0.20.4 0.20.5 0.20.6
+expect "a release between two skipped ones: an issue" 0 "open labwc 0.20.5 is released (Atoll stands on 0.20.3);"
+watch 0.20.3 "$old" 0.20.3 0.20.4
+expect "a skipped release labwc does not have: could not tell, nothing done" 2 "" "no tag 0.20.6"
+for l in '' "labwc_skipped = ['0.20']" "labwc_skipped = [" "# labwc_skipped = []"; do
+	skipped=$l
+	watch 0.20.3 "$old" 0.20.3 0.20.4
+	expect "the line '$l' in meson.build: could not tell, nothing done" 2 "" "no labwc_skipped"
+done
+skipped='labwc_skipped = []'
 watch 0.20.4 "[$(issue 7 OPEN 0.20.4 bug),$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4
 expect "an issue without the label and one closed long ago: left alone" 0 ""
 watch 0.20.4 "[$(issue 5 OPEN 0.20.2),$(issue 4 OPEN 0.20.4)]" 0.20.4
@@ -102,7 +126,7 @@ expect "a release newer still, by version: its issue, the former closed" 0 "clos
 watch 0.20.4 "$old" 0.20.3 0.20.4
 expect "the release merged: its issue closed" 0 "close 4;"
 watch 0.20.3 '[]' 0.20.3 0.21.0-rc1 v0.22.0 '1.0.0;x'
-expect "tags of another form: not releases" 0 "" "labwc 0.20.3 is the newest release"
+expect "tags of another form: not releases" 0 "" "no release of labwc above 0.20.3"
 watch 0.20.3 "$old" 0.20.2 0.20.30 0.20.4
 expect "no tag of the base: could not tell, nothing done" 2 "" "no tag 0.20.3"
 printf '[url "%s/none"]\n\tinsteadOf = https://example.invalid/labwc\n' "$work" >"$work/home/.gitconfig"
@@ -127,5 +151,10 @@ expect "the issue cannot be opened: says so" 2 "" "could not open"
 echo "issue close" >"$work/fails"
 watch 0.20.4 "$old" 0.20.4
 expect "an issue cannot be closed: says so" 2 "" "could not close"
+echo "issue reopen" >"$work/fails"
+watch 0.20.3 "[$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4
+expect "the issue cannot be opened again: says so" 2 "" "could not reopen"
+if [ "$(grep -c '^labwc_skipped = \[.*\]$' "$root/meson.build")" = 1 ]; then echo "PASS meson.build of this tree has the line"
+else echo "FAIL meson.build of this tree has the line"; failures=$((failures + 1)); fi
 echo "$failures failed"
 [ "$failures" = 0 ]

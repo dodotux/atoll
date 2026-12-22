@@ -42,6 +42,8 @@ add_project_arguments(cc.get_supported_arguments([
 
 # The labwc release Atoll stands on: raised when the next one is merged (CONTRIBUTING.md).
 labwc_base = '0.20.3'
+# Releases of labwc we chose not to merge, for the watch over them (tools/watch-labwc.sh).
+labwc_skipped = []
 
 # The commit atoll --version names. git archive writes it into data/commit (.gitattributes), so an archive
 # of a release knows it without git; a clone asks git. Files copied without either into another repository

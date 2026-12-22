@@ -14,6 +14,9 @@
 #     directories beside them: an autostart file in each writes its name. The root element of rc.xml is
 #     atoll_config; labwc_config and openbox_config are taken too, so the files of both work, and any other
 #     root is not.
+#   - A program it starts has ATOLL_PID, the process atoll --exit and --reconfigure signal, and ATOLL_VER,
+#     and no variable of labwc's. The variables the program knows are the eight of ATOLL_VARS below, read
+#     from its strings.
 # Not seen here: the title and the app id of the window Atoll opens in when it runs inside another
 # compositor. wlroots sends them with the first frame, and on software GLES2 there is none.
 # Exit status 0 when every check passes, 2 when it could not test.
@@ -85,7 +88,7 @@ mkdir -p "$HOME/.config/atoll"
 # <root element>: how the parser names a setting under it
 node() {
 	echo "<$1><core><gap>7</gap></core></$1>" > "$HOME/.config/atoll/rc.xml"
-	start LABWC_DEBUG_CONFIG_NODENAMES=1
+	start ATOLL_DEBUG_CONFIG_NODENAMES=1
 	grep '^gap' "$run/log"
 }
 for r in atoll labwc openbox; do
@@ -93,4 +96,17 @@ for r in atoll labwc openbox; do
 done
 check "another root element is not" "gap.core.other_config: 7" "$(node other_config)"
 rm "$HOME/.config/atoll/rc.xml"
+
+echo "--- names, environment"
+# shellcheck disable=SC2016 # look.sh expands them
+printf '%s\n' 'env > '"$run/env" 'cat /proc/$ATOLL_PID/comm > '"$run/comm" 'atoll --exit' > "$run/look.sh"
+start RUN="$run"
+var() { sed -n "s/^$1=//p" "$run/env"; }
+check "ATOLL_PID is the compositor's" atoll "$(cat "$run/comm" 2>/dev/null)"
+check "ATOLL_VER is its version" "$version" "$(var ATOLL_VER)"
+check "a program gets no variable of labwc's" "" "$(grep '^LABWC_' "$run/env")"
+ATOLL_VARS="ATOLL_DEBUG_CONFIG_NODENAMES ATOLL_DEBUG_DIR_CONFIG_AND_THEME ATOLL_DEBUG_KEY_STATE
+ATOLL_DEBUG_LIBSFDO ATOLL_FALLBACK_OUTPUT ATOLL_PID ATOLL_UPDATE_ACTIVATION_ENV ATOLL_VER"
+check "the variables it knows" "$(echo "$ATOLL_VARS" | tr '\n' ' ')" \
+	"$(strings -d "$(command -v atoll)" | grep -E '^(ATOLL|LABWC)_[A-Z_]+$' | sort -u | tr '\n' ' ')"
 exit $result

@@ -1139,7 +1139,7 @@ entry(xmlNode *node, char *nodename, char *content)
 	string_truncate_at_pattern(nodename, ".labwc_config");
 	string_truncate_at_pattern(nodename, ".atoll_config");
 
-	if (getenv("LABWC_DEBUG_CONFIG_NODENAMES")) {
+	if (getenv("ATOLL_DEBUG_CONFIG_NODENAMES")) {
 		printf("%s: %s\n", nodename, content);
 	}
 

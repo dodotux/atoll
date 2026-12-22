@@ -124,9 +124,9 @@ die_on_no_fonts(void)
 static void
 send_signal_to_labwc_pid(int signal)
 {
-	char *labwc_pid = getenv("LABWC_PID");
+	char *labwc_pid = getenv("ATOLL_PID");
 	if (!labwc_pid) {
-		wlr_log(WLR_ERROR, "LABWC_PID not set");
+		wlr_log(WLR_ERROR, "ATOLL_PID not set");
 		exit(EXIT_FAILURE);
 	}
 	int pid = atoi(labwc_pid);
@@ -245,23 +245,23 @@ main(int argc, char *argv[])
 	rcxml_read(rc.config_file);
 
 	/*
-	 * Set environment variable LABWC_PID to the pid of the compositor
+	 * Set environment variable ATOLL_PID to the pid of the compositor
 	 * so that SIGHUP and SIGTERM can be sent to specific instances using
 	 * `kill -s <signal> <pid>` rather than `killall -s <signal> atoll`
 	 */
 	char pid[32];
 	snprintf(pid, sizeof(pid), "%d", getpid());
-	if (setenv("LABWC_PID", pid, true) < 0) {
-		wlr_log_errno(WLR_ERROR, "unable to set LABWC_PID");
+	if (setenv("ATOLL_PID", pid, true) < 0) {
+		wlr_log_errno(WLR_ERROR, "unable to set ATOLL_PID");
 	} else {
-		wlr_log(WLR_DEBUG, "LABWC_PID=%s", pid);
+		wlr_log(WLR_DEBUG, "ATOLL_PID=%s", pid);
 	}
 
 	/* useful for helper programs */
-	if (setenv("LABWC_VER", ATOLL_VERSION, true) < 0) {
-		wlr_log_errno(WLR_ERROR, "unable to set LABWC_VER");
+	if (setenv("ATOLL_VER", ATOLL_VERSION, true) < 0) {
+		wlr_log_errno(WLR_ERROR, "unable to set ATOLL_VER");
 	} else {
-		wlr_log(WLR_DEBUG, "LABWC_VER=%s", ATOLL_VERSION);
+		wlr_log(WLR_DEBUG, "ATOLL_VER=%s", ATOLL_VERSION);
 	}
 
 	if (!getenv("XDG_RUNTIME_DIR")) {

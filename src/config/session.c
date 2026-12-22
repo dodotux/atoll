@@ -32,8 +32,8 @@ static const char * const env_vars[] = {
 	"XCURSOR_SIZE",
 	"XCURSOR_THEME",
 	"XDG_SESSION_TYPE",
-	"LABWC_PID",
-	"LABWC_VER",
+	"ATOLL_PID",
+	"ATOLL_VER",
 	NULL
 };
 
@@ -192,7 +192,7 @@ backend_check_drm(struct wlr_backend *backend, void *is_drm)
 static bool
 should_update_activation(void)
 {
-	static const char *act_env = "LABWC_UPDATE_ACTIVATION_ENV";
+	static const char *act_env = "ATOLL_UPDATE_ACTIVATION_ENV";
 	char *env = getenv(act_env);
 	if (env) {
 		/* Respect any valid preference from the environment */

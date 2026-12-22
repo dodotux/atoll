@@ -25,18 +25,21 @@ the rest of Dodotux.
 - Colours, title bars and buttons come from a theme.
 
 Separate workspaces, adding and removing them, and the slide are off until you
-enable them in `rc.xml`. The overview needs a key of your choice there too.
+enable them in `rc.xml`. The overview opens from a key, a mouse button or a
+menu entry you choose there or in `menu.xml`.
 
 ## Build it
 
     meson setup build
     meson compile -C build
+    sudo meson install -C build
 
-You need wlroots 0.20, [SceneFX](https://github.com/wlrfx/scenefx) 0.5, libinput,
-libxkbcommon, libxml2, GLib, Cairo, Pango, libpng, librsvg and libsfdo. Xwayland and
-the xcb libraries are for X11 programs, scdoc for the man pages. Atoll draws with
-GLES2. `tools/ci-build.sh` lists the packages by name and does the build and the
-tests of our CI in a container.
+You need wlroots 0.20, [SceneFX](https://github.com/wlrfx/scenefx) 0.5, the Wayland
+libraries and wayland-protocols, libinput, libdrm, pixman, libxkbcommon, libxml2,
+GLib, Cairo, Pango, libpng, librsvg and libsfdo. Xwayland and the xcb libraries are
+for X11 programs, scdoc for the man pages. Atoll draws with GLES2.
+`tools/ci-build.sh` lists the packages by name and does the build and the tests of
+our CI in a container.
 
 [Releases](https://github.com/dodotux/atoll/releases) come with an archive to
 package from.

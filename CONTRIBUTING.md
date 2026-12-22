@@ -33,7 +33,10 @@ too. The hooks refuse every commit without it.
 git fetch https://github.com/dodotux/atoll labwc:labwc
 ```
 
-The setup has to end with "0 failed". Maintainers leave the option out, because
+Run it again after we merge a labwc release. With an old `labwc` branch the hooks
+take the new lines for yours.
+
+The tests of the setup have to say "0 failed". Maintainers leave the option out, because
 they have a list of words that must not be published. You need gitleaks and
 shellcheck installed.
 
@@ -70,35 +73,47 @@ tags.
 
 ## Merging a labwc release
 
-Move the `labwc` branch to the release first, then merge it. The checks compare
+Maintainers do this, because the `labwc` branch of the repository has to move with
+the merge. Move the branch to the release first, then merge it. The checks compare
 files with that branch, so a merge done the other way round is refused.
 
 ```sh
 git fetch --no-tags https://github.com/labwc/labwc refs/tags/X.Y.Z:refs/tags/X.Y.Z
+git fetch --no-tags https://github.com/labwc/labwc master
+git merge-base --is-ancestor 'X.Y.Z^{commit}' FETCH_HEAD && echo "go on"
 git branch -f labwc 'X.Y.Z^{commit}'
 git switch dev
 git merge labwc
-git push origin labwc dev
+git push --atomic origin labwc dev
 ```
 
-Push both branches together. With only `dev` pushed, CI would take labwc's new
-commits for ours.
+Stop if it doesn't say "go on". labwc sometimes makes a release beside its main
+line, as 0.9.8 was. The next release from the main line wouldn't contain it, and
+GitHub would then refuse to move the `labwc` branch. Skip such a release, close its
+issue, and cherry-pick the fixes we need.
+
+Push both branches together, as `--atomic` does. With only `dev` pushed, CI would
+take labwc's new commits for ours.
 
 `meson.build` always conflicts. Keep our name and version there and set
 `labwc_base` to the release you merge, because `atoll --version` names it and CI
-compares it with the `labwc` branch. Update the release in `ATOLL.md` too.
+compares it with the `labwc` branch. Update the release in `ATOLL.md` and in
+the link to labwc's style below too.
 
 If the hook refuses a file that includes `<wlr/types/wlr_scene.h>`, change that
 line to `<scenefx/types/wlr_scene.h>` and add it to the merge. Keep our
 `README.md`, `CONTRIBUTING.md`, `NEWS.md` and `.github/` when they conflict, and
-don't bring back what we removed (`docs/labwc-philosophy.7.scd`, `data/labwc*`).
+don't bring back what we removed (`docs/labwc-philosophy.7.scd`, `data/labwc*`,
+`src/ssd/ssd-shadow.c`, the issue and pull request templates). A new workflow of
+labwc's comes in without a conflict, and the hooks refuse it: remove it.
 Git follows the man pages to their new names. When `tests/names.sh` finds labwc's
 name in an installed file, the release brought it, and it needs ours.
 
 ## Releasing
 
 `main` holds what has been released. To release, set the version in `meson.build`,
-finish its section in `NEWS.md`, push that to `dev` and wait for CI. Then run
+finish its section in `NEWS.md` (the heading is `## X.Y.Z - YYYY-MM-DD`), push
+that to `dev` and wait for CI. Then run
 
 ```sh
 tools/release.sh X.Y.Z

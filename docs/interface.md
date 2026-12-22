@@ -20,7 +20,8 @@ change, and [NEWS.md](../NEWS.md) will say so.
 `themerc-override`, first in `$XDG_CONFIG_HOME/atoll` (`~/.config/atoll`), then in
 `atoll` under each of `$XDG_CONFIG_DIRS` (`/etc/xdg`). With `--merge-config` all of
 them are read. The root element of `rc.xml` is `atoll_config`; `labwc_config` and
-`openbox_config` are accepted.
+`openbox_config` are accepted. After `environment`, the `*.env` files in
+`environment.d` beside it are read.
 
 Themes are read from `themes/<name>/labwc/` and `themes/<name>/openbox-3/`.
 

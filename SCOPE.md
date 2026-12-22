@@ -3,7 +3,7 @@
 Atoll is for people who are at home on a classic desktop: windows that float and
 overlap, a title bar with buttons, a menu under the right mouse button. We like
 working that way, but classic desktops always missed a few things: workspaces for
-each monitor, an overview of them, some motion to show where a window went. Atoll
+each monitor, an overview of them, some motion to show which way you went. Atoll
 adds those and runs on Wayland.
 
 We aren't rebuilding an old desktop pixel by pixel. We aren't copying Windows or

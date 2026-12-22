@@ -16,7 +16,7 @@ release of the build you have.
 | the dialog for prompts and errors | `labnag` | `atoll-nag` |
 | the terminal launcher | `lab-sensible-terminal` | `atoll-sensible-terminal` |
 | man pages | `labwc(1)`, `labwc-config(5)` and so on | `atoll(1)`, `atoll-config(5)` and so on |
-| icon for a window without one | labwc's logo | `application-x-executable` of the icon theme |
+| icon for a window without one | labwc's logo | `application-x-executable` of the icon theme, which is Adwaita when `rc.xml` names none |
 
 Some names stay on purpose. Themes are still read from `themes/<name>/labwc/`,
 because that is where they install themselves. The elements of `rc.xml`, `menu.xml`

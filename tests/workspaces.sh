@@ -20,7 +20,8 @@
 #      pixel, check-shot.py luma) and shows a strip of thumbnails at the top; the pointer (wlrctl)
 #      clicks a thumbnail to go to its desktop, "+" to add one while the overview stays, and the
 #      "x" over a hovered thumbnail to remove one; Escape, Left and Return, another keybind and
-#      the toggle key again close it; a held toggle key opens it once. The thumbnails are placed by the output size alone, so the
+#      the toggle key again close it; a held toggle key opens it once,
+#      while other held keys repeat. The thumbnails are placed by the output size alone, so the
 #      test clicks at fixed points.
 #   4. Without the options: one workspace group spans both outputs, as in stock Labwc.
 # Exit status 0 when every check passes.
@@ -110,6 +111,17 @@ if [ "$MODE" = overview ]; then
 	key -M ctrl -M alt -P Down -s 1500 -p Down -m alt -m ctrl; sleep 0.4
 	check "a held key opens the overview once" 1 "$(grep -c held "$RUN/held")"
 	check "a held key leaves the overview open" dimmed "$(dim)"
+	toggle
+	# the menu takes the key first; the click closes it while the key is held, and its repeats go to the keybind
+	: > "$RUN/held"
+	key -M alt -k m -m alt
+	wtype -M ctrl -M alt -P Down -s 2500 -p Down -m alt -m ctrl & held=$!
+	sleep 1; click 1200 680; wait "$held"; sleep 0.4
+	check "a key held while a menu closes opens the overview once" "1 dimmed" "$(grep -c held "$RUN/held") $(dim)"
+	toggle
+	: > "$RUN/again"
+	key -M ctrl -M alt -P End -s 1500 -p End -m alt -m ctrl
+	check "any other held key repeats" repeats "$(if [ "$(grep -c held "$RUN/again")" -gt 1 ]; then echo repeats; else echo "ran $(grep -c held "$RUN/again")"; fi)"
 	echo DONE; labwc --exit; exit
 fi
 if [ "$MODE" = stock ]; then
@@ -167,7 +179,7 @@ echo DONE
 labwc --exit
 EOF
 
-printf 'echo held >> "%s/held"\n' "$run" > "$run/held.sh"
+echo "echo held >> $run/\$1" > "$run/held.sh"
 result=0
 for MODE in per-output slide overview stock; do
 	if [ "$MODE" = stock ]; then
@@ -193,7 +205,9 @@ for MODE in per-output slide overview stock; do
     <keybind key="A-n"><action name="GoToDesktop" to="right" add="no"/></keybind>
     <keybind key="A-F12"><action name="Debug"/></keybind>
     <keybind key="C-A-Up"><action name="ToggleDesktopOverview"/></keybind>
-    <keybind key="C-A-Down"><action name="ToggleDesktopOverview"/><action name="Execute" command="sh $run/held.sh"/></keybind>
+    <keybind key="C-A-Down"><action name="ToggleDesktopOverview"/><action name="Execute" command="sh $run/held.sh held"/></keybind>
+    <keybind key="C-A-End"><action name="Execute" command="sh $run/held.sh again"/></keybind>
+    <keybind key="A-m"><action name="ShowMenu" menu="root-menu"/></keybind>
   </keyboard>
   <windowRules>
     <windowRule identifier="a"><action name="MoveTo" x="100" y="100"/></windowRule>

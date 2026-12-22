@@ -606,7 +606,12 @@ handle_keybind_repeat(void *data)
 		.state = WL_KEYBOARD_KEY_STATE_PRESSED
 	};
 
-	handle_compositor_keybindings(keyboard, &event);
+	if (handle_compositor_keybindings(keyboard, &event)
+			== LAB_KEY_HANDLED_TRUE_AND_NO_REPEAT) {
+		/* The key was held for a menu, which has closed since */
+		keyboard_cancel_keybind_repeat(keyboard);
+		return 0;
+	}
 	int next_repeat_ms = 1000 / keyboard->keybind_repeat_rate;
 	wl_event_source_timer_update(keyboard->keybind_repeat,
 		next_repeat_ms);

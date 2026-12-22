@@ -21,7 +21,7 @@
 #        back (0007);
 #      - keyboard.sh checks the keyboard layout protocol, SetKeyboardLayout and <layoutOnLock>
 #        (0008), and that a lock takes the keyboard from the window under the overview, a launcher
-#        and an open context menu;
+#        and an open context menu, and outlives a lock surface gone with its first frame;
 #      - pipemenu.sh checks that a root pipe menu that fails gives the input back (0009).
 #      Without the device this part is skipped, and says so; in CI that fails the run (exit 2).
 #   Screenshots go to /test-out when the caller provides that directory.

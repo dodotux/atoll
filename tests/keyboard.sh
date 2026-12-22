@@ -5,7 +5,7 @@
 # Test of patch 0008: the dodo_keyboard_layout_v1 protocol, the SetKeyboardLayout action and
 # <layoutOnLock>. Run by test.sh after the SceneFX checks, with its environment (headless, software
 # GLES2). keyboard.py is the client; its bindings are made here from the protocol of this tree,
-# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Labwc runs nine times:
+# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Labwc runs ten times:
 #   window  layouts us,ru,ua, <layoutScope>window</layoutScope>, <layoutOnLock>0</layoutOnLock>:
 #           the state on bind (before any switch the previous layout is the next one), last in a
 #           window that has not switched yet, set and set_relative from one client
@@ -38,7 +38,11 @@
 #   grab    us, the session locked while something else holds the keyboard: a program with its context
 #           menu open (popup-window.py, a popup with a grab) and a launcher (fuzzel, a layer surface
 #           with exclusive keyboard interactivity). Neither gets a key typed under the lock, the menu
-#           is closed, and the program gets the keys again after the unlock.
+#           is closed, and the program gets the keys again after the unlock;
+#   vanish  us, a lock screen that shows a surface (lock-surface.py): it gets the keys, the window under it
+#           none. Then one whose surface is gone together with its first frame: destroyed, unlocked, or its
+#           client dropped by labwc. labwc is still there each time, the window gets keys only once the
+#           session is unlocked, and after the dropped client another one can lock and unlock.
 # Headless labwc has no physical keyboard: the layout is that of the keyboard group itself, which
 # only labwc and the protocol see (programs type with the layout of their own keyboard). What reaches
 # it only through a physical keyboard (grp:* toggles, Caps Lock, a switch through a member of the
@@ -105,6 +109,9 @@ rc() {
 	esac
 }
 unlock() { touch "$RUN/ctl/unlock"; sleep 0.8; }
+# the pause lets the program take the keymap of wtype's keyboard: without it the first key may be lost
+say() { wtype -s 300 "$1" -k Return; sleep 0.4; }
+typed() { tr '\n' ' ' < "$RUN/typed" | sed 's/ $//'; }
 
 : > "$RUN/watch"
 kb watch "$RUN/watch" & watcher=$!
@@ -150,9 +157,6 @@ if [ "$MODE" = overview ]; then
 		esac
 	}
 	toggle() { wtype -M ctrl -M alt -k Up -m alt -m ctrl; sleep 0.8; }
-	typed() { tr '\n' ' ' < "$RUN/typed" | sed 's/ $//'; }
-	# the pause lets the window take the keymap of wtype's keyboard: without it the first key may be lost
-	say() { wtype -s 300 "$1" -k Return; sleep 0.4; }
 	swaybg -c ffffff 2>/dev/null &
 	: > "$RUN/typed"
 	foot --app-id a sh -c "cat > '$RUN/typed'" 2>/dev/null &
@@ -183,8 +187,6 @@ if [ "$MODE" = overview ]; then
 	echo DONE; labwc --exit; exit
 fi
 if [ "$MODE" = grab ]; then
-	# the pause lets the program take the keymap of wtype's keyboard: without it the first key may be lost
-	say() { wtype -s 300 "$1" -k Return; sleep 0.4; }
 	menu() { cat "$RUN/menu.popup" "$RUN/menu.keys" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
 	launcher() { if kill -0 "$launcher" 2>/dev/null; then echo "open, printed '$(cat "$RUN/launcher")'"; else echo "gone, printed '$(cat "$RUN/launcher")'"; fi; }
 	python3 -I "$HERE/popup-window.py" menu 2>/dev/null & window=$!
@@ -209,6 +211,45 @@ if [ "$MODE" = grab ]; then
 	say secret
 	check "locked with a launcher open: it gets no keys" "" "$(cat "$RUN/launcher")"
 	unlock
+	echo DONE; labwc --exit; exit
+fi
+if [ "$MODE" = vanish ]; then
+	# next names the check the step after it is for: this script ends with labwc when labwc crashes in that
+	# step, and the loop below then names the check
+	next() { about=$1; echo "$1" > "$RUN/next"; }
+	screen() { rm -f "$RUN/ctl/"*; python3 -I "$HERE/lock-surface.py" "$1" "$RUN/ctl" > "$RUN/ctl/out" & sleep 1.2; }
+	there() { if [ -n "$(kb state)" ]; then echo there; else echo gone; fi; }
+	: > "$RUN/typed"
+	foot --app-id a sh -c "cat > '$RUN/typed'" 2>/dev/null &
+	windows 1; focus a
+	say 1
+	check "the window gets what is typed" "1" "$(typed)"
+	screen show
+	say 22
+	check "a lock screen shown: it gets the keys, the window none" "shown 3 1" "$(cat "$RUN/ctl/out" "$RUN/ctl/keys" | tr '\n' ' ')$(typed)"
+	unlock
+	say 3
+	check "a lock screen shown, then unlocked: the window gets the keys" "1 3" "$(typed)"
+	next "a lock surface gone with its first frame: labwc is there, still locked"
+	screen vanish
+	say 44
+	check "$about" "shown there 1 3" "$(cat "$RUN/ctl/out") $(there) $(typed)"
+	unlock
+	say 5
+	check "a lock surface gone, then unlocked: the window gets the keys" "1 3 5" "$(typed)"
+	next "unlocked with the first frame: labwc is there, the window gets the keys"
+	screen unlock
+	say 6
+	check "$about" "shown there 1 3 5 6" "$(cat "$RUN/ctl/out") $(there) $(typed)"
+	next "a lock client dropped with its first frame: labwc is there, still locked"
+	screen kill
+	focus a # refused, as the session is still locked
+	say 77
+	check "$about" "dropped there 1 3 5 6" "$(cat "$RUN/ctl/out") $(there) $(typed)"
+	screen show; unlock
+	say 8
+	check "a lock client dropped: another one locks and unlocks" "1 3 5 6 8" "$(typed)"
+	rm "$RUN/next"
 	echo DONE; labwc --exit; exit
 fi
 if [ "$MODE" = global ]; then
@@ -339,7 +380,7 @@ labwc --exit
 EOF
 
 result=0
-for MODE in window global plain one bad variants five overview grab; do
+for MODE in window global plain one bad variants five overview grab vanish; do
 	desktops=
 	case $MODE in
 		window) layouts=us,ru,ua; keyboard='<layoutScope>window</layoutScope><layoutOnLock>0</layoutOnLock>' ;;
@@ -349,7 +390,7 @@ for MODE in window global plain one bad variants five overview grab; do
 		bad) layouts=us,,ru; variants=,intl; keyboard='<layoutOnLock>x</layoutOnLock>' ;;
 		variants) layouts=us,us,ru; variants=,intl; keyboard='' ;;
 		five) layouts=us,ru,ua,de,fr; variants=,,,neo; keyboard='' ;;
-		grab) layouts=us; keyboard='' ;;
+		grab | vanish) layouts=us; keyboard='' ;;
 		overview) layouts=us,ru; desktops='<desktops number="2" prefix="" popupTime="0"/>'
 			keyboard='<layoutScope>window</layoutScope><layoutOnLock>0</layoutOnLock>' ;;
 	esac
@@ -373,11 +414,12 @@ for MODE in window global plain one bad variants five overview grab; do
   </keyboard>
 </labwc_config>
 EOF
-	rm -f "$run/out"
+	rm -f "$run/out" "$run/next"
 	rc=0
 	MODE=$MODE timeout 120 stdbuf -o0 labwc -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
 	echo "--- keyboard, $MODE"
 	cat "$run/out"
+	if [ -s "$run/next" ]; then echo "FAIL $(cat "$run/next"): labwc ended here (exit $rc)"; result=1; fi
 	if [ "$rc" = 124 ]; then echo "keyboard test ($MODE): labwc ran past 120 s and was stopped"; fi
 	if [ "$rc" != 0 ] || ! grep -q '^DONE' "$run/out" || grep -q '^FAIL' "$run/out"; then
 		echo "keyboard test failed ($MODE, labwc exit $rc); last lines of the labwc log:"

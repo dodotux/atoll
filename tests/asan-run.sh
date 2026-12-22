@@ -2,12 +2,15 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# Two short headless runs of a build with AddressSanitizer and UndefinedBehaviorSanitizer
-# (tools/ci-build.sh). In both the compositor starts on software GLES2 (Mesa llvmpipe) and opens a foot
+# Three short headless runs of a build with AddressSanitizer and UndefinedBehaviorSanitizer
+# (tools/ci-build.sh). In each the compositor starts on software GLES2 (Mesa llvmpipe) and opens a foot
 # window with server-side decorations, rounded corners and a shadow, and a screenshot is taken:
 #   window    then it exits;
 #   overview  then the desktop overview is opened, which dims the white background, and it exits with the
-#             overview still open.
+#             overview still open;
+#   lock      then the session is locked three times by lock-surface.py, whose lock surface is gone together
+#             with its first frame: destroyed, unlocked, and its client dropped; a last lock is unlocked as
+#             usual, and it exits.
 # A run passes when the window was there, the compositor exits with 0 and neither sanitizer reported
 # anything: a memory error or undefined behaviour stops it at once (halt_on_error), a leak fails the exit,
 # but those tests/lsan.supp names. The same environment as tests/test.sh, which explains the software
@@ -61,12 +64,22 @@ if [ "\$MODE" = overview ]; then
 	sleep 1
 	grim -t ppm $run/overview.ppm
 fi
+if [ "\$MODE" = lock ]; then
+	mkdir $run/ctl
+	for how in vanish unlock kill show; do
+		rm -f $run/ctl/unlock
+		python3 -I $here/lock-surface.py \$how $run/ctl >> $run/locks &
+		sleep 1
+		touch $run/ctl/unlock
+		wait \$!
+	done
+fi
 $prog --exit
 SH
 # The brightness at the bottom right of a screenshot, clear of the window and the overview's strip.
 luma() { python3 -I "$here/check-shot.py" luma "$1" 1240 700 2>/dev/null || echo none; }
 result=0
-for MODE in window overview; do
+for MODE in window overview lock; do
 	rm -f "$run/windows" "$run/screen.ppm" "$run/overview.ppm"
 	rc=0
 	bad=0
@@ -82,6 +95,10 @@ for MODE in window overview; do
 			*[!0-9]*) fail "shows the overview (brightness $before, then $after)" ;;
 			*) [ "$before" -ge 200 ] && [ "$after" -lt 200 ] || fail "shows the overview (brightness $before, then $after)" ;;
 		esac
+	fi
+	if [ "$MODE" = lock ]; then
+		n=$(tr '\n' ' ' < "$run/locks" 2>/dev/null) || n=none
+		[ "$n" = "shown shown dropped shown " ] || fail "is locked four times (the clients: $n)"
 	fi
 	if grep -q -E 'ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:' "$run/log"; then
 		fail "the sanitizers report nothing:"

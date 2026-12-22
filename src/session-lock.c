@@ -20,6 +20,7 @@ struct session_lock_output {
 	struct output *output;
 	struct wlr_session_lock_surface_v1 *surface;
 	struct wl_event_source *blank_timer;
+	struct wl_event_source *focus_idle; /* update_focus() to come */
 
 	struct wl_list link; /* session_lock_manager.lock_outputs */
 
@@ -61,9 +62,20 @@ static void
 update_focus(void *data)
 {
 	struct session_lock_output *output = data;
+	output->focus_idle = NULL;
 	cursor_update_focus();
 	if (!output->manager->focused) {
 		focus_surface(output->manager, output->surface->surface);
+	}
+}
+
+/* The surface or the output is going away before update_focus() ran */
+static void
+cancel_update_focus(struct session_lock_output *output)
+{
+	if (output->focus_idle) {
+		wl_event_source_remove(output->focus_idle);
+		output->focus_idle = NULL;
 	}
 }
 
@@ -79,8 +91,10 @@ handle_surface_map(struct wl_listener *listener, void *data)
 	 * wlroots at this moment and get_cursor_context() returns NULL as a
 	 * buffer has not been actually attached to the surface.
 	 */
-	wl_event_loop_add_idle(
-		server.wl_event_loop, update_focus, output);
+	if (!output->focus_idle) {
+		output->focus_idle = wl_event_loop_add_idle(
+			server.wl_event_loop, update_focus, output);
+	}
 }
 
 static void
@@ -88,6 +102,7 @@ handle_surface_destroy(struct wl_listener *listener, void *data)
 {
 	struct session_lock_output *output =
 		wl_container_of(listener, output, surface_destroy);
+	cancel_update_focus(output);
 	refocus_output(output);
 
 	assert(output->surface);
@@ -158,6 +173,7 @@ handle_new_surface(struct wl_listener *listener, void *data)
 static void
 session_lock_output_destroy(struct session_lock_output *output)
 {
+	cancel_update_focus(output);
 	if (output->surface) {
 		refocus_output(output);
 		wl_list_remove(&output->surface_destroy.link);

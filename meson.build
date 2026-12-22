@@ -233,23 +233,18 @@ executable(
   link_args: link_args,
 )
 
-install_data('data/labwc.desktop', install_dir: get_option('datadir') / 'wayland-sessions')
+install_data('data/atoll.desktop', install_dir: get_option('datadir') / 'wayland-sessions')
 
-install_data('data/labwc-portals.conf', install_dir: get_option('datadir') / 'xdg-desktop-portal')
+# xdg-desktop-portal reads <name>-portals.conf for the name in XDG_CURRENT_DESKTOP, in lower case.
+install_data('data/atoll-portals.conf', install_dir: get_option('datadir') / 'xdg-desktop-portal')
 
-# Install labwc-session.target so that systemd user services with
+# Install atoll-session.target so that systemd user services with
 # WantedBy=graphical-session.target can be started and stopped in sync
-# with a labwc session (see labwc(1) SESSION MANAGEMENT for the opt-in
+# with an Atoll session (see atoll(1) SESSION MANAGEMENT for the opt-in
 # autostart/shutdown snippet).
 systemd_feat = get_option('systemd-session')
 systemd = dependency('systemd', required: systemd_feat)
 if systemd.found()
-  install_data('data/labwc-session.target',
+  install_data('data/atoll-session.target',
     install_dir: systemd.get_variable('systemduserunitdir'))
 endif
-
-icons = ['labwc-symbolic.svg', 'labwc.svg']
-foreach icon : icons
-  icon_path = join_paths('data', icon)
-  install_data(icon_path, install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
-endforeach

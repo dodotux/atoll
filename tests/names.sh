@@ -17,6 +17,10 @@
 #   - A program it starts has ATOLL_PID, the process atoll --exit and --reconfigure signal, and ATOLL_VER,
 #     and no variable of labwc's. The variables the program knows are the eight of ATOLL_VARS below, read
 #     from its strings.
+#   - The session is called Atoll, in XDG_CURRENT_DESKTOP when nothing named it before and in the session
+#     file of the login screen, and the portals file is installed under that name in lower case, as
+#     xdg-desktop-portal looks it up. A name set before is kept. The systemd unit that marks the session
+#     is installed.
 # Not seen here: the title and the app id of the window Atoll opens in when it runs inside another
 # compositor. wlroots sends them with the first frame, and on software GLES2 there is none.
 # Exit status 0 when every check passes, 2 when it could not test.
@@ -104,9 +108,23 @@ start RUN="$run"
 var() { sed -n "s/^$1=//p" "$run/env"; }
 check "ATOLL_PID is the compositor's" atoll "$(cat "$run/comm" 2>/dev/null)"
 check "ATOLL_VER is its version" "$version" "$(var ATOLL_VER)"
-check "a program gets no variable of labwc's" "" "$(grep '^LABWC_' "$run/env")"
+check "a program gets no variable of labwc's" "" "$(grep -i labwc "$run/env")"
 ATOLL_VARS="ATOLL_DEBUG_CONFIG_NODENAMES ATOLL_DEBUG_DIR_CONFIG_AND_THEME ATOLL_DEBUG_KEY_STATE
 ATOLL_DEBUG_LIBSFDO ATOLL_FALLBACK_OUTPUT ATOLL_PID ATOLL_UPDATE_ACTIVATION_ENV ATOLL_VER"
 check "the variables it knows" "$(echo "$ATOLL_VARS" | tr '\n' ' ')" \
 	"$(strings -d "$(command -v atoll)" | grep -E '^(ATOLL|LABWC)_[A-Z_]+$' | sort -u | tr '\n' ' ')"
+
+echo "--- names, session"
+data=$(dirname "$(dirname "$(command -v atoll)")")/share
+start -u XDG_CURRENT_DESKTOP
+name=$(var XDG_CURRENT_DESKTOP)
+check "the session is called Atoll" Atoll "$name"
+start XDG_CURRENT_DESKTOP=Other
+check "a name set before is kept" Other "$(var XDG_CURRENT_DESKTOP)"
+check "the session file names it the same" "Atoll atoll" \
+	"$(sed -n 's/^DesktopNames=//p; s/^Exec=//p' "$data/wayland-sessions/atoll.desktop" | sort | tr '\n' ' ' | sed 's/ $//')"
+check "the portals file is found by that name" "default=wlr;*" \
+	"$(grep '^default=' "$data/xdg-desktop-portal/$(echo "${name:-none}" | tr '[:upper:]' '[:lower:]')-portals.conf")"
+check "the user unit of the session" "Description=Atoll session" \
+	"$(grep '^Description=' /usr/lib/systemd/user/atoll-session.target)"
 exit $result

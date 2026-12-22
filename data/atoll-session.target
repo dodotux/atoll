@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[Unit]
+Description=Atoll session
+Documentation=man:atoll(1) man:systemd.special(7)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

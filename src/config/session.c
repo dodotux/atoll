@@ -265,11 +265,12 @@ void
 session_environment_init(void)
 {
 	/*
-	 * Set default for XDG_CURRENT_DESKTOP so xdg-desktop-portal-wlr is happy.
+	 * Set default for XDG_CURRENT_DESKTOP, the name xdg-desktop-portal looks
+	 * up atoll-portals.conf by, which gives it xdg-desktop-portal-wlr.
 	 * May be overridden either by already having a value set or by the user
 	 * supplied environment file.
 	 */
-	setenv("XDG_CURRENT_DESKTOP", "labwc:wlroots", 0);
+	setenv("XDG_CURRENT_DESKTOP", "Atoll", 0);
 
 	/*
 	 * Set default for _JAVA_AWT_WM_NONREPARENTING so that Java applications

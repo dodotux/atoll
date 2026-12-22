@@ -49,7 +49,7 @@ docker run --rm $device -v "$work:/src:ro" -e CI="${CI:-}" -e ATOLL_COMMIT="$com
 		librsvg2-dev libsfdo-dev libwlroots-0.20-dev libxkbcommon-dev libxml2-dev wayland-protocols xwayland \
 		libscenefx-0.5-dev libcmocka-dev \
 		binutils file libgl1-mesa-dri libegl-mesa0 grim foot swaybg python3-pywayland fonts-dejavu-core wtype \
-		wlr-randr wlrctl fuzzel libwayland-dev xz-utils git >/dev/null
+		wlr-randr wlrctl fuzzel libwayland-dev xz-utils git systemd-dev >/dev/null
 	echo "--- the build with the sanitizers"
 	meson setup /tmp/asan /src --werror -Db_sanitize=address,undefined -Db_lundef=false -Dtest=enabled >/dev/null
 	meson compile -C /tmp/asan

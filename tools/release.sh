@@ -11,7 +11,9 @@
 # give the file's address and sha256: what a distribution builds from. Nothing here writes CI's
 # results or builds.
 #
-# What it refuses, before anything is published: a version meson.build at dev does not say; a tag of
+# What it refuses, before anything is published: a version meson.build at dev does not say; a version
+# NEWS.md at dev has no section of, "## <version>" or "## <version> - <date>", or calls not released: the
+# tag keeps that file for ever, and the notes of the release point to it; a tag of
 # that name here or on the remote that is not this release's own; a main that dev does not hold; a dev
 # whose runs are not all green.
 # Once the tag is published, the release goes on from it: run again, the script finds the annotated tag
@@ -103,6 +105,13 @@ else
 	short=$(git rev-parse --short "$sha")
 	said=$(says "$sha") || said=
 	[ "$said" = "$version" ] || no "meson.build at dev ($short) says version '$said', not $version: raise it on dev first"
+	git show "$sha:NEWS.md" 2>/dev/null | grep -Eqx "## $(printf '%s' "$version" | sed 's/\./\\./g')( - [0-9]{4}-[0-9]{2}-[0-9]{2})?" ||
+		no "NEWS.md at dev ($short) has no finished section '## $version' or '## $version - <date>': write it on dev first"
+	# The watch over labwc's releases runs daily; GitHub stops a schedule after 60 days without a push.
+	ran=$($limit gh run list -R "$repo" --workflow watch.yml --limit 1 --json createdAt -q '.[0].createdAt // empty | fromdateiso8601 | floor') || ran=
+	if [ -z "$ran" ] || [ $(($(date +%s) - ran)) -gt 172800 ]; then
+		echo "release: warning: the watch over labwc's releases has not run for two days (watch.yml): gh workflow enable watch.yml -R $repo, then gh workflow run watch.yml -R $repo" >&2
+	fi
 	if [ -n "$mine" ]; then
 		# A tag an earlier run made and did not push is pushed as it is; any other is not this release's.
 		if [ "$(git cat-file -t "$mine")" != tag ] || [ "$(git rev-parse "$mine^{commit}")" != "$sha" ]; then
@@ -188,9 +197,9 @@ named=$(gzip -dc <"$work/archive" | tar -xOf - "atoll-$version/data/commit" 2>/d
 mv "$work/archive" "$work/$asset"
 digest=$(sum "$work/$asset")
 download=https://github.com/$repo/releases/download/$tag/$asset
-printf '%s\n' "Atoll $version, the Wayland compositor of the Dodotux desktop. What is new: NEWS.md." "" \
+printf '%s\n' "Atoll $version, the Wayland compositor of the Dodotux desktop. What is new:" "https://github.com/$repo/blob/$tag/NEWS.md" "" \
 	"Build it from the archive attached to this release, the tree of $tag (commit $sha):" "" \
-	"    $download" "    sha256 $digest" "" "meson setup and meson install, as the README says." >"$work/notes"
+	"    $download" "    sha256 $digest" "" "The README there says how." >"$work/notes"
 gh release create "$tag" "$work/$asset" -R "$repo" --verify-tag --latest --title "Atoll $version" --notes-file "$work/notes" >/dev/null ||
 	stopped "GitHub refused the release (above): $tag is published and main is at $short; $again to finish"
 echo "release: Atoll $version is released"

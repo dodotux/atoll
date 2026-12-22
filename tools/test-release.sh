@@ -43,6 +43,12 @@ case "$1 $2" in
 		printf '%s\n' "$STUB_RELEASE" | jq -r "$q"
 		exit
 	fi
+	if [ "$w" = watch.yml ]; then
+		[ -n "${STUB_WATCHED:-}" ] || { echo "gh stand-in: no workflow watch.yml" >&2; exit 1; }
+		printf '[{"createdAt":"%s"}]\n' "$STUB_WATCHED" | jq -r "$q"
+		exit
+	fi
+	[ -z "${STUB_SLOW:-}" ] || { : >"$STUB_RUNS/slow"; exec sleep 2; }
 	file=$STUB_RUNS/$w@$b
 	printf 'asked\n' >>"$file.asked"
 	[ -f "$file" ] || { echo "gh stand-in: no runs known of the branch '$b'" >&2; exit 1; }
@@ -73,13 +79,21 @@ esac
 EOF
 cat >"$work/bin/curl" <<'EOF'
 #!/bin/sh
-# curl stand-in: copies $STUB_ARCHIVE to the file -o names.
-o=
-while [ $# -gt 0 ]; do case $1 in -o) o=$2; shift ;; esac; shift; done
+# curl stand-in: copies $STUB_ARCHIVE to the file -o names, for the address of the tag's archive only.
+o= u=
+while [ $# -gt 0 ]; do case $1 in -o) o=$2; shift ;; https://*) u=$1 ;; esac; shift; done
+[ "$u" = https://github.com/dodotux/atoll/archive/refs/tags/v0.4.0.tar.gz ] || { echo "curl: (22) 404: $u" >&2; exit 22; }
 [ -z "${STUB_CURL_FAILS:-}" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
 cp "$STUB_ARCHIVE" "$o"
 EOF
-chmod +x "$work/bin/gh" "$work/bin/curl"
+# git, but a push of main finds it moved elsewhere the moment before, when $STUB_MOVES names a commit.
+real=$(command -v git)
+cat >"$work/bin/git" <<EOF
+#!/bin/sh
+case "\$1 \$*" in "push "*:refs/heads/main) [ -z "\${STUB_MOVES:-}" ] || "$real" --git-dir="$work/remote.git" update-ref refs/heads/main "\$STUB_MOVES" ;; esac
+exec "$real" "\$@"
+EOF
+chmod +x "$work/bin/gh" "$work/bin/curl" "$work/bin/git"
 
 # The remote, and a clone with the release script: dev at a commit saying 0.4.0, main one behind.
 git init -q --bare "$work/remote.git"
@@ -99,6 +113,8 @@ mkdir "$c/data"
 printf '$Format:%%H$\n' >"$c/data/commit"
 echo 'data/commit export-subst' >"$c/.gitattributes"
 says 0.3.2
+news() { printf '# News\n\n%s\n\n- A line.\n' "$1" >"$c/NEWS.md"; }
+news "## 0.4.0 - 2026-12-30"
 git -C "$c" add -A && git -C "$c" commit -q -m "chore: 0.3.2"
 older=$(git -C "$c" rev-parse HEAD)
 says 0.4.0
@@ -118,6 +134,13 @@ git -C "$c" archive --format=tar.gz --prefix=atoll-0.4.0/ "$older" >"$work/archi
 echo 'data/commit -export-subst' >"$c/.git/info/attributes"
 git -C "$c" archive --format=tar.gz --prefix=atoll-0.4.0/ "$dev" >"$work/archive-unnamed.tar.gz"
 rm "$c/.git/info/attributes"
+# One of another commit whose data/commit names the one released.
+printf '%s\n' "$dev" >"$c/data/commit"; rm "$c/.gitattributes"
+other=$(git -C "$c" stash create)
+git -C "$c" checkout -q -- data/commit .gitattributes
+git -C "$c" archive --format=tar.gz --prefix=atoll-0.4.0/ "$other" >"$work/archive-posing.tar.gz"
+# Commits of dev whose NEWS.md is not ready: the remote's dev is moved to one for a case.
+unready() { news "$1"; u=$(git -C "$c" stash create); git -C "$c" checkout -q -- NEWS.md; echo "$u"; }
 sum256() { if command -v sha256sum >/dev/null; then sha256sum <"$1"; else shasum -a 256 <"$1"; fi | cut -d' ' -f1; }
 archive_sum=$(sum256 "$work/archive-dev.tar.gz")
 download=https://github.com/dodotux/atoll/releases/download/v0.4.0/atoll-0.4.0.tar.gz
@@ -141,7 +164,9 @@ fresh() {
 	git -C "$work/remote.git" update-ref -d refs/tags/v0.4.0 2>/dev/null || true
 	git -C "$c" tag -d v0.4.0 >/dev/null 2>&1 || true
 	rm -f "$work/remote.git/hooks/pre-receive"
-	unset STUB_RELEASE_FAILS STUB_CURL_FAILS
+	unset STUB_RELEASE_FAILS STUB_CURL_FAILS STUB_MOVES STUB_SLOW ATOLL_REPO
+	git -C "$work/remote.git" update-ref refs/heads/dev "$dev"
+	STUB_WATCHED=$(date -u +%Y-%m-%dT%H:%M:%SZ) && export STUB_WATCHED
 	archive=$work/archive-dev.tar.gz poll=0 wait=5 had=
 }
 # <args...>: the script in the clone, as a maintainer runs it; its output in $out, its exit in $rc.
@@ -182,6 +207,24 @@ if grep -qx -- "release create v0.4.0 $(sed -n 's/^release create v0.4.0 \([^ ]*
 	grep -qF "$download" "$work/notes" && grep -qF "sha256 $archive_sum" "$work/notes" && grep -qF "$dev" "$work/notes"; then
 	ok "the release is the tag's, marked latest, carries the archive as a file; its notes name that file, its sha256 and the commit"
 else bad "the release is the tag's, marked latest, carries the archive as a file; its notes name that file, its sha256 and the commit: $(tr '\n' ' ' <"$work/log")"; fi
+if grep -qFx "https://github.com/dodotux/atoll/blob/v0.4.0/NEWS.md" "$work/notes"; then ok "its notes link NEWS.md of the tag"
+else bad "its notes link NEWS.md of the tag: $(tr '\n' ' ' <"$work/notes")"; fi
+if [ "$(git -C "$work/remote.git" tag -l --format='%(contents:subject)' v0.4.0)" = "Atoll 0.4.0" ]; then ok "the tag says what it is"
+else bad "the tag says what it is"; fi
+if ! said warning; then ok "a watch that ran today: no warning"; else bad "a watch that ran today: no warning: $out"; fi
+fresh; STUB_WATCHED=2026-01-01T00:00:00Z; release 0.4.0
+expect "a watch that stopped: a warning, released all the same" 0 "warning: the watch over labwc's releases has not run" moved pushed made
+fresh; STUB_WATCHED=; release 0.4.0
+expect "a watch GitHub does not know: a warning, released all the same" 0 "warning: the watch over labwc's releases has not run" moved pushed made
+for h in "## 0.4.0 (not released yet)" "## 0.3.2" "## 0.4.0.1" "## 0x4.0"; do
+	fresh; git -C "$c" push -q -f origin "$(unready "$h"):refs/heads/dev"; release 0.4.0
+	expect "NEWS.md says '$h': refused, nothing published" 1 "has no finished section '## 0.4.0'" kept none none
+done
+fresh; export ATOLL_REPO=someone/else; release 0.4.0
+expect "ATOLL_REPO names the repository that is asked" 2 "nothing in 'someone/else'" kept none none
+fresh; git -C "$c" remote rename origin hub 2>/dev/null; export ATOLL_REMOTE=hub; release 0.4.0
+git -C "$c" remote rename hub origin 2>/dev/null; unset ATOLL_REMOTE
+expect "ATOLL_REMOTE names the remote" 0 "is released" moved pushed made
 fresh; git -C "$work/remote.git" update-ref -d refs/heads/main; release 0.4.0
 if [ "$rc" = 0 ] && [ "$(remote_main)" = "$dev" ]; then ok "a first release makes main"
 else bad "a first release makes main (exit $rc): $(printf '%s' "$out" | tail -n 1)"; fi
@@ -255,6 +298,10 @@ release 0.4.0
 rm -f "$work/remote.git/hooks/post-receive"
 expect "main moved off dev's line after the tag: stops, says to run again once it is behind" 3 "is not behind" skip pushed none
 
+fresh; export STUB_MOVES="$side"; release 0.4.0
+expect "main moved off dev's line as it is pushed: never forced" 3 "main could not move" skip pushed none
+if [ "$(remote_main)" = "$side" ]; then ok "the main someone else moved stays"; else bad "the main someone else moved stays"; fi
+
 fresh; tagged; was=$(remote_tag); runs lint.yml dev "$failed"; release 0.4.0
 expect "the tag published by an earlier run: goes on from it, main, the release" 0 "going on from it" moved pushed made
 if [ "$(remote_tag)" = "$was" ]; then ok "going on from a published tag makes no other tag"; else bad "going on from a published tag makes no other tag"; fi
@@ -268,12 +315,24 @@ fresh; had=$draft; release 0.4.0
 expect "a release of the tag that is not whole: stops, says to remove it and run again" 3 "gh release delete v0.4.0" moved pushed none
 fresh; archive=$work/archive-older.tar.gz; release 0.4.0
 expect "an archive GitHub made of another commit: no release" 3 "not $dev" moved pushed none
+fresh; archive=$work/archive-posing.tar.gz; release 0.4.0
+expect "an archive of another commit that names this one: no release" 3 "holds '$other'" moved pushed none
 fresh; archive=$work/archive-unnamed.tar.gz; release 0.4.0
 expect "an archive that does not name its commit: no release" 3 "data/commit in the archive of v0.4.0 says" moved pushed none
 fresh; export STUB_CURL_FAILS=1; release 0.4.0
 expect "the archive cannot be fetched: no release, says to run again" 3 "run tools/release.sh 0.4.0 again to finish" moved pushed none
 fresh; export STUB_RELEASE_FAILS=1; release 0.4.0
 expect "GitHub refuses the release: says to run again" 3 "GitHub refused the release" moved pushed none
+fresh
+(cd "$c" && exec env HOME="$work/home" PATH="$work/bin:$PATH" GIT_ALLOW_PROTOCOL=file STUB_SLOW=1 \
+	STUB_RUNS="$work/runs" STUB_SHA="$dev" STUB_LOG="$work/log" sh tools/release.sh 0.4.0) >"$work/stopped" 2>&1 &
+pid=$!
+i=0
+while [ ! -e "$work/runs/slow" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+kill -TERM "$pid" 2>/dev/null || true
+wait "$pid" && rc=0 || rc=$?
+out=$(cat "$work/stopped")
+expect "stopped before the tag: says nothing was published" 130 "nothing was published" kept none none
 fresh; runs build.yml v0.4.0 "$running"
 (cd "$c" && exec env HOME="$work/home" PATH="$work/bin:$PATH" GIT_ALLOW_PROTOCOL=file ATOLL_POLL=1 ATOLL_WAIT=60 \
 	STUB_RUNS="$work/runs" STUB_SHA="$dev" STUB_LOG="$work/log" STUB_NOTES="$work/notes" STUB_ASSET="$work/asset" \

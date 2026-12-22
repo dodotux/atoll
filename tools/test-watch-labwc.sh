@@ -154,7 +154,13 @@ expect "an issue cannot be closed: says so" 2 "" "could not close"
 echo "issue reopen" >"$work/fails"
 watch 0.20.3 "[$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4
 expect "the issue cannot be opened again: says so" 2 "" "could not reopen"
-if [ "$(grep -c '^labwc_skipped = \[.*\]$' "$root/meson.build")" = 1 ]; then echo "PASS meson.build of this tree has the line"
-else echo "FAIL meson.build of this tree has the line"; failures=$((failures + 1)); fi
+rm "$work/fails"
+# The two lines of this tree's meson.build, with the releases they name as labwc's.
+real=$(grep '^labwc_skipped' "$root/meson.build") || real=
+base=$(sed -n "s/^labwc_base = '\(.*\)'\$/\1/p" "$root/meson.build")
+skipped=$real
+# shellcheck disable=SC2046 # one release a word
+watch "$base" '[]' $(printf '%s\n' "$base" "$real" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u)
+expect "the watch reads meson.build of this tree" 0 "" "no release of labwc above $base"
 echo "$failures failed"
 [ "$failures" = 0 ]

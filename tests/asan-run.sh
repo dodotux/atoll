@@ -2,12 +2,16 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# A short headless run of a build with AddressSanitizer and UndefinedBehaviorSanitizer (tools/ci-build.sh):
-# the compositor starts on software GLES2 (Mesa llvmpipe), opens a foot window with server-side
-# decorations, rounded corners and a shadow, takes a screenshot and exits. It passes when the compositor
-# exits with 0 after the window was drawn and neither sanitizer reported anything: a memory error or
-# undefined behaviour stops it at once (halt_on_error), a leak fails the exit, but those tests/lsan.supp
-# names. The same environment as tests/test.sh, which explains the software cursor.
+# Two short headless runs of a build with AddressSanitizer and UndefinedBehaviorSanitizer
+# (tools/ci-build.sh). In both the compositor starts on software GLES2 (Mesa llvmpipe) and opens a foot
+# window with server-side decorations, rounded corners and a shadow, and a screenshot is taken:
+#   window    then it exits;
+#   overview  then the desktop overview is opened, which dims the white background, and it exits with the
+#             overview still open.
+# A run passes when the window was there, the compositor exits with 0 and neither sanitizer reported
+# anything: a memory error or undefined behaviour stops it at once (halt_on_error), a leak fails the exit,
+# but those tests/lsan.supp names. The same environment as tests/test.sh, which explains the software
+# cursor.
 #
 # Usage: sh tests/asan-run.sh BUILD   BUILD: the meson build directory that holds the sanitized program
 # Exit: 0 passed, 1 failed, 2 could not run (no /dev/udmabuf in CI, no program).
@@ -36,33 +40,60 @@ cat > "$run/config/rc.xml" <<'XML'
 <labwc_config>
   <core><decoration>server</decoration></core>
   <theme><cornerRadius>12</cornerRadius><dropShadows>yes</dropShadows></theme>
+  <keyboard>
+    <keybind key="C-A-Up"><action name="ToggleDesktopOverview"/></keybind>
+  </keyboard>
 </labwc_config>
 XML
 cat > "$run/startup.sh" <<SH
+swaybg -c ffffff 2>/dev/null &
 foot --app-id asan-win sh -c 'sleep 60' &
+windows() { python3 -I $here/toplevels.py 2>/dev/null | wc -l; }
 i=0
-while [ "\$(python3 -I $here/toplevels.py 2>/dev/null | wc -l)" -lt 1 ] && [ \$i -lt 60 ]; do
+while [ "\$(windows)" -lt 1 ] && [ \$i -lt 60 ]; do
 	sleep 0.5; i=\$((i + 1))
 done
 sleep 1
+windows > $run/windows
 grim -t ppm $run/screen.ppm
+if [ "\$MODE" = overview ]; then
+	wtype -M ctrl -M alt -k Up -m alt -m ctrl
+	sleep 1
+	grim -t ppm $run/overview.ppm
+fi
 $prog --exit
 SH
-rc=0
-timeout 180 "$prog" -d -C "$run/config" -s "sh $run/startup.sh" > "$run/log" 2>&1 || rc=$?
-bad=0
-grep -q 'Creating scenefx FX renderer' "$run/log" || { echo "FAIL the sanitized build renders with SceneFX"; bad=1; }
-[ -s "$run/screen.ppm" ] || { echo "FAIL the sanitized build drew a window and was captured"; bad=1; }
-if grep -q -E 'ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:' "$run/log"; then
-	echo "FAIL the sanitizers reported nothing:"
-	grep -E -A 30 'ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:' "$run/log" | head -n 80
-	bad=1
-fi
-[ "$rc" = 0 ] || { echo "FAIL the sanitized build exits with 0 (exit $rc)"; bad=1; }
-if [ "$bad" = 0 ]; then
-	echo "ok   the sanitized build renders with SceneFX, draws a window, exits with 0 and the sanitizers report nothing"
-	exit 0
-fi
-echo "last lines of the log:"
-tail -n 40 "$run/log"
-exit 1
+# The brightness at the bottom right of a screenshot, clear of the window and the overview's strip.
+luma() { python3 -I "$here/check-shot.py" luma "$1" 1240 700 2>/dev/null || echo none; }
+result=0
+for MODE in window overview; do
+	rm -f "$run/windows" "$run/screen.ppm" "$run/overview.ppm"
+	rc=0
+	bad=0
+	fail() { echo "FAIL the sanitized build, $MODE: $*"; bad=1; }
+	MODE=$MODE timeout 180 "$prog" -d -C "$run/config" -s "sh $run/startup.sh" > "$run/log" 2>&1 || rc=$?
+	grep -q 'Creating scenefx FX renderer' "$run/log" || fail "renders with SceneFX"
+	n=$(cat "$run/windows" 2>/dev/null) || n=none
+	[ "$n" = 1 ] || fail "opens one window (counted: $n)"
+	[ -s "$run/screen.ppm" ] || fail "is captured"
+	if [ "$MODE" = overview ]; then
+		before=$(luma "$run/screen.ppm") after=$(luma "$run/overview.ppm")
+		case $before$after in
+			*[!0-9]*) fail "shows the overview (brightness $before, then $after)" ;;
+			*) [ "$before" -ge 200 ] && [ "$after" -lt 200 ] || fail "shows the overview (brightness $before, then $after)" ;;
+		esac
+	fi
+	if grep -q -E 'ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:' "$run/log"; then
+		fail "the sanitizers report nothing:"
+		grep -E -A 30 'ERROR: (AddressSanitizer|LeakSanitizer)|runtime error:' "$run/log" | head -n 80
+	fi
+	[ "$rc" = 0 ] || fail "exits with 0 (exit $rc)"
+	if [ "$bad" = 0 ]; then
+		echo "ok   the sanitized build, $MODE: renders with SceneFX, opens a window, exits with 0 and the sanitizers report nothing"
+	else
+		echo "last lines of the log:"
+		tail -n 40 "$run/log"
+		result=1
+	fi
+done
+exit "$result"

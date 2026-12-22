@@ -61,6 +61,7 @@
 #include "config/session.h"
 #include "decorations.h"
 #include "desktop-entry.h"
+#include "desktop-overview.h"
 #include "idle.h"
 #include "input/keyboard.h"
 #include "keyboard-layout.h"
@@ -901,6 +902,8 @@ server_finish(void)
 	wl_display_destroy_clients(server.wl_display);
 
 	nag_finish();
+	/* It uses the cursor when it closes, and seat_finish() frees that */
+	desktop_overview_close(/*animate*/ false);
 	seat_finish();
 	output_finish();
 	xdg_shell_finish();

@@ -5,9 +5,9 @@
 # Builds and tests the compositor the way a distribution would, in a clean debian:forky container pinned by
 # digest (CI's build.yml runs it on amd64 and arm64; it runs the same on a developer's machine):
 #   1. a build with AddressSanitizer and UndefinedBehaviorSanitizer and labwc's unit tests (t/), then
-#      meson test on it, and a short headless run of that build: it starts on software GLES2, opens a
-#      window and exits; any report of the sanitizers fails it (leaks too, but those that
-#      tests/lsan.supp names, in libraries that are not ours);
+#      meson test on it, and two short headless runs of that build: it starts on software GLES2, opens
+#      a window and exits, the second time with the desktop overview open; any report of the sanitizers
+#      fails it (leaks too, but those that tests/lsan.supp names, in libraries that are not ours);
 #   2. a plain build, meson install as root into the system, then tests/test.sh on the installed
 #      program: the rendering, workspaces, outputs, the keyboard layout protocol and pipe menus.
 # Rendering needs /dev/udmabuf (software GLES2 through udmabuf buffers): the container gets it when the

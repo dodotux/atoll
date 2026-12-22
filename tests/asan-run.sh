@@ -40,13 +40,13 @@ export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1
 	LSAN_OPTIONS="suppressions=$here/lsan.supp:print_suppressions=0"
 cat > "$run/config/rc.xml" <<'XML'
 <?xml version="1.0"?>
-<labwc_config>
+<atoll_config>
   <core><decoration>server</decoration></core>
   <theme><cornerRadius>12</cornerRadius><dropShadows>yes</dropShadows></theme>
   <keyboard>
     <keybind key="C-A-Up"><action name="ToggleDesktopOverview"/></keybind>
   </keyboard>
-</labwc_config>
+</atoll_config>
 XML
 cat > "$run/startup.sh" <<SH
 swaybg -c ffffff 2>/dev/null &

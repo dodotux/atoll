@@ -27,7 +27,7 @@ export WLR_HEADLESS_OUTPUTS=2 RUN="$run" HERE="$here"
 
 cat > "$run/config/rc.xml" <<'EOF'
 <?xml version="1.0"?>
-<labwc_config>
+<atoll_config>
   <desktops perOutput="yes" dynamic="yes" prefix="" popupTime="0"/>
   <margin top="30" output="HEADLESS-1"/>
   <keyboard>
@@ -41,7 +41,7 @@ cat > "$run/config/rc.xml" <<'EOF'
     <windowRule identifier="wide"><action name="MoveTo" x="900" y="300"/></windowRule>
     <windowRule identifier="fixed" fixedPosition="yes"/>
   </windowRules>
-</labwc_config>
+</atoll_config>
 EOF
 
 cat > "$run/scenario.sh" <<'EOF'

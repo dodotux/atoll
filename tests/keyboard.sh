@@ -403,7 +403,7 @@ for MODE in window global plain one bad variants five overview grab vanish; do
 	case $MODE in bad | variants | five) printf 'XKB_DEFAULT_VARIANT=%s\n' "$variants" >> "$run/config/environment" ;; esac
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
-<labwc_config>
+<atoll_config>
   $desktops
   <keyboard>
     $keyboard
@@ -417,7 +417,7 @@ for MODE in window global plain one bad variants five overview grab vanish; do
     <keybind key="A-F12"><action name="SetKeyboardLayout" to="4294967297"/></keybind>
     <keybind key="C-A-Up"><action name="ToggleDesktopOverview"/></keybind>
   </keyboard>
-</labwc_config>
+</atoll_config>
 EOF
 	rm -f "$run/out" "$run/next" "$run/pid"
 	rc=0

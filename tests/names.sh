@@ -10,6 +10,10 @@
 #     The two versions are read from meson.build. Built from a clone, the commit comes from git, with -dirty
 #     when the clone has changes: read from the build files of a meson setup on a copy of the tree.
 #   - atoll --help names the program.
+#   - The configuration is read from ~/.config/atoll, else from /etc/xdg/atoll, and never from labwc's
+#     directories beside them: an autostart file in each writes its name. The root element of rc.xml is
+#     atoll_config; labwc_config and openbox_config are taken too, so the files of both work, and any other
+#     root is not.
 # Not seen here: the title and the app id of the window Atoll opens in when it runs inside another
 # compositor. wlroots sends them with the first frame, and on software GLES2 there is none.
 # Exit status 0 when every check passes, 2 when it could not test.
@@ -49,4 +53,44 @@ head=$(g rev-parse --short=12 HEAD)
 check "built from a clone, the commit comes from git" "labwc $base, $head" "$(given "$run/b1")"
 echo >> "$run/clone/README.md"
 check "built from a clone with changes, the commit says so" "labwc $base, $head-dirty" "$(given "$run/b2")"
+
+# <name=value...>: the installed compositor with these variables and no -C, until its startup command,
+# $run/look.sh, is done
+export HOME="$run/home"
+unset XDG_CONFIG_HOME XDG_CONFIG_DIRS
+start() {
+	rc=0
+	env "$@" timeout 60 stdbuf -o0 atoll -s "sh $run/look.sh" > "$run/log" 2>&1 || rc=$?
+	[ "$rc" = 0 ] && return
+	echo "FAIL the compositor exits with 0 (exit $rc); last lines of its log:"
+	tail -n 15 "$run/log"
+	result=1
+}
+
+echo "--- names, configuration"
+printf 'sleep 0.5\natoll --exit\n' > "$run/look.sh"
+for d in "$HOME/.config" /etc/xdg; do
+	for n in atoll labwc; do
+		mkdir -p "$d/$n"
+		echo "echo $d/$n >> $run/read" > "$d/$n/autostart"
+	done
+done
+start RUN="$run"
+check "the user's configuration is ~/.config/atoll" "$HOME/.config/atoll" "$(cat "$run/read" 2>/dev/null)"
+rm -rf "$run/read" "$HOME/.config/atoll"
+start RUN="$run"
+check "without it, the system's in /etc/xdg/atoll" /etc/xdg/atoll "$(cat "$run/read" 2>/dev/null)"
+rm -rf /etc/xdg/atoll /etc/xdg/labwc "$HOME/.config/labwc"
+mkdir -p "$HOME/.config/atoll"
+# <root element>: how the parser names a setting under it
+node() {
+	echo "<$1><core><gap>7</gap></core></$1>" > "$HOME/.config/atoll/rc.xml"
+	start LABWC_DEBUG_CONFIG_NODENAMES=1
+	grep '^gap' "$run/log"
+}
+for r in atoll labwc openbox; do
+	check "the root element ${r}_config is taken" "gap.core: 7" "$(node "${r}_config")"
+done
+check "another root element is not" "gap.core.other_config: 7" "$(node other_config)"
+rm "$HOME/.config/atoll/rc.xml"
 exit $result

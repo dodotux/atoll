@@ -28,7 +28,7 @@ printf '#!/bin/sh\necho run >> %s/itemless-runs\necho "<openbox_pipe_menu/>"\n' 
 
 cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
-<labwc_config>
+<atoll_config>
   <keyboard>
     <keybind key="W-x"><action name="Execute" command="sh -c 'echo x >> $run/marks'"/></keybind>
     <keybind key="W-1"><action name="ShowMenu" menu="good"/></keybind>
@@ -41,7 +41,7 @@ cat > "$run/config/rc.xml" <<EOF
     <keybind key="W-8"><action name="ShowMenu" menu="itemless"/></keybind>
     <keybind key="W-9"><action name="ShowMenu" menu="outer2"/></keybind>
   </keyboard>
-</labwc_config>
+</atoll_config>
 EOF
 
 cat > "$run/config/menu.xml" <<EOF

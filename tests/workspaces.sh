@@ -190,7 +190,7 @@ for MODE in per-output slide overview stock; do
 	fi
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
-<labwc_config>
+<atoll_config>
   $desktops
   <keyboard>
     <keybind key="C-A-Right"><action name="GoToDesktop" to="right" wrap="yes"/></keybind>
@@ -213,7 +213,7 @@ for MODE in per-output slide overview stock; do
     <windowRule identifier="b"><action name="MoveTo" x="1380" y="100"/></windowRule>
     <windowRule identifier="c"><action name="MoveTo" x="600" y="100"/></windowRule>
   </windowRules>
-</labwc_config>
+</atoll_config>
 EOF
 	rm -f "$run/out"
 	rc=0

@@ -68,7 +68,7 @@ export XDG_RUNTIME_DIR="$run/xdg" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 W
 
 cat > "$run/config/rc.xml" <<'EOF'
 <?xml version="1.0"?>
-<labwc_config>
+<atoll_config>
   <core><decoration>server</decoration></core>
   <theme><cornerRadius>12</cornerRadius><dropShadows>yes</dropShadows></theme>
   <windowRules>
@@ -81,7 +81,7 @@ cat > "$run/config/rc.xml" <<'EOF'
       <action name="ResizeTo" width="442" height="302"/>
     </windowRule>
   </windowRules>
-</labwc_config>
+</atoll_config>
 EOF
 # One blue for title, border and terminal background, so a window is one blue area.
 cat > "$run/config/themerc-override" <<'EOF'

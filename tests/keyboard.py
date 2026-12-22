@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 The Dodotux authors
 #
-# Clients for packages/labwc/keyboard.sh (patch 0008). PROTO is a directory holding the Python
+# Clients for tests/keyboard.sh. PROTO is a directory holding the Python
 # bindings of dodo-keyboard-layout-v1.xml made by pywayland.scanner (module dodo_keyboard_layout_v1).
 #   keyboard.py PROTO state           one line: "us:English (US),ru:Russian current=0 previous=0
 #                                     locks=0,0"; a layout with a variant is "us(intl):…"

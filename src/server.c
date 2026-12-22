@@ -393,8 +393,8 @@ static const char helpful_seat_error_message[] =
 "documentation on how to use seatd, elogind or similar. This is likely to involve\n"
 "manually adding users to groups.\n"
 "\n"
-"If the above does not work, try running with `WLR_RENDERER=pixman labwc` in\n"
-"order to use the software rendering fallback\n";
+"If the above does not work, try running `WLR_RENDERER_FORCE_SOFTWARE=1 atoll` in\n"
+"order to render in software\n";
 
 static void
 get_headless_backend(struct wlr_backend *backend, void *data)

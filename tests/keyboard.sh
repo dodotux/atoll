@@ -2,10 +2,10 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# Test of patch 0008: the dodo_keyboard_layout_v1 protocol, the SetKeyboardLayout action and
+# Test of the keyboard layouts: the dodo_keyboard_layout_v1 protocol, the SetKeyboardLayout action and
 # <layoutOnLock>. Run by test.sh after the SceneFX checks, with its environment (headless, software
 # GLES2). keyboard.py is the client; its bindings are made here from the protocol of this tree,
-# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Labwc runs ten times:
+# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Atoll runs ten times:
 #   window  layouts us,ru,ua, <layoutScope>window</layoutScope>, <layoutOnLock>0</layoutOnLock>:
 #           the state on bind (before any switch the previous layout is the next one), last in a
 #           window that has not switched yet, set and set_relative from one client
@@ -41,10 +41,10 @@
 #           is closed, and the program gets the keys again after the unlock;
 #   vanish  us, a lock screen that shows a surface (lock-surface.py): it gets the keys, the window under it
 #           none. Then one whose surface is gone together with its first frame: destroyed, unlocked, or its
-#           client dropped by labwc. labwc is still there each time, the window gets keys only once the
+#           client dropped by atoll. atoll is still there each time, the window gets keys only once the
 #           session is unlocked, and after the dropped client another one can lock and unlock.
-# Headless labwc has no physical keyboard: the layout is that of the keyboard group itself, which
-# only labwc and the protocol see (programs type with the layout of their own keyboard). What reaches
+# Headless atoll has no physical keyboard: the layout is that of the keyboard group itself, which
+# only atoll and the protocol see (programs type with the layout of their own keyboard). What reaches
 # it only through a physical keyboard (grp:* toggles, Caps Lock, a switch through a member of the
 # group, what programs then type) is checked on the VM stand, not here.
 # Exit status 0 when every check passes.
@@ -122,22 +122,22 @@ if [ "$MODE" = one ]; then
 	lock
 	check "layoutOnLock 3 with one layout: said so" "1" "$(grep -c 'layoutOnLock: no layout 3' "$RUN/log")"
 	unlock
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = bad ]; then
 	check "layoutOnLock x: said so" "1" "$(grep -c 'invalid value for <layoutOnLock>' "$RUN/log")"
 	check "us,,ru with ,intl: the middle layout without a name, a code or a variant" "us:English (US),:,ru:Russian current=0 previous=1 locks=0,0" "$(kb state)"
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = variants ]; then
 	check "variants: each at its place, the default past the last one" \
 		"us:English (US),us(intl):English (US, intl., with dead keys),ru:Russian current=0 previous=1 locks=0,0" "$(kb state)"
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = five ]; then
 	check "five layouts, four in the keymap: no codes and no variants" \
 		":English (US),:Russian,:Ukrainian,:German (Neo 2) current=0 previous=1 locks=0,0" "$(kb state)"
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = plain ]; then
 	kb set 1 >/dev/null
@@ -145,7 +145,7 @@ if [ "$MODE" = plain ]; then
 	check "no layoutOnLock: the lock leaves the layout" "1" "$(cur)"
 	unlock
 	check "no layoutOnLock: after the unlock" "1" "$(cur)"
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = overview ]; then
 	# the brightness of the white background at the bottom right, clear of the window and the strip
@@ -185,7 +185,7 @@ if [ "$MODE" = overview ]; then
 	check "locked with the overview open on another desktop: layoutOnLock" "0" "$(cur)"
 	unlock
 	check "unlocked: the layout of the window there" "1" "$(cur)"
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = grab ]; then
 	menu() { cat "$RUN/menu.popup" "$RUN/menu.keys" 2>/dev/null | tr '\n' ' ' | sed 's/ $//'; }
@@ -212,10 +212,10 @@ if [ "$MODE" = grab ]; then
 	say secret
 	check "locked with a launcher open: it gets no keys" "" "$(cat "$RUN/launcher")"
 	unlock
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = vanish ]; then
-	# next names the check the steps after it are for: when labwc crashes in them, the loop below names it
+	# next names the check the steps after it are for: when atoll crashes in them, the loop below names it
 	next() { about=$1; echo "$1" > "$RUN/next"; }
 	screen() { rm -f "$RUN/ctl/"*; python3 -I "$HERE/lock-surface.py" "$1" "$RUN/ctl" > "$RUN/ctl/out" & sleep 1.2; }
 	there() { if [ -n "$(kb state)" ]; then echo there; else echo gone; fi; }
@@ -233,7 +233,7 @@ if [ "$MODE" = vanish ]; then
 	unlock
 	say 3
 	check "$about" "1 3" "$(typed)"
-	next "a lock surface gone with its first frame: labwc is there, still locked"
+	next "a lock surface gone with its first frame: atoll is there, still locked"
 	screen vanish
 	say 44
 	check "$about" "shown there 1 3" "$(cat "$RUN/ctl/out") $(there) $(typed)"
@@ -241,11 +241,11 @@ if [ "$MODE" = vanish ]; then
 	unlock
 	say 5
 	check "$about" "1 3 5" "$(typed)"
-	next "unlocked with the first frame: labwc is there, the window gets the keys"
+	next "unlocked with the first frame: atoll is there, the window gets the keys"
 	screen unlock
 	say 6
 	check "$about" "shown there 1 3 5 6" "$(cat "$RUN/ctl/out") $(there) $(typed)"
-	next "a lock client dropped with its first frame: labwc is there, still locked"
+	next "a lock client dropped with its first frame: atoll is there, still locked"
 	screen kill
 	focus a # refused, as the session is still locked
 	say 77
@@ -255,7 +255,7 @@ if [ "$MODE" = vanish ]; then
 	say 8
 	check "$about" "1 3 5 6 8" "$(typed)"
 	rm "$RUN/next"
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 if [ "$MODE" = global ]; then
 	# (0, previous 2) before the lock: not the next layout a fresh start would give. On the lock
@@ -282,14 +282,14 @@ if [ "$MODE" = global ]; then
 	kb set 2 >/dev/null; kb set 1 >/dev/null
 	lock
 	printf 'XKB_DEFAULT_LAYOUT=ru,us,ua\n' > "$RUN/config/environment"
-	labwc --reconfigure; sleep 1
+	atoll --reconfigure; sleep 1
 	# a switch on the lock screen, in the new keymap: a key binding, as clients are ignored there;
 	# to 2, so that the lock screen's own pair (2, previous 0) differs from the unlock's (0, 1)
 	key F5
 	unlock
 	check "a new keymap under the lock: after the unlock layout 0, the next one told as previous" "0 1" "$(cur) $(prev)"
 	check "a new keymap under the lock: after the unlock layout 0, last goes to the next one" "1" "$(rel last)"
-	echo DONE; labwc --exit; exit
+	echo DONE; atoll --exit; exit
 fi
 
 check "bind: layouts, current, and the next layout as the previous one" "us:English (US),ru:Russian,ua:Ukrainian current=0 previous=1 locks=0,0" "$(kb state)"
@@ -369,19 +369,19 @@ printf 'XKB_DEFAULT_LAYOUT=ru,us,ua\n' > "$RUN/config/environment"
 # the same Reconfigure leaves <layoutScope>window</layoutScope> for the global one
 rc 's|<layoutScope>window</layoutScope>||'
 mark
-labwc --reconfigure; sleep 1
+atoll --reconfigure; sleep 1
 check "Reconfigure to ru,us,ua: the state again" "layout 0 ru|layout 1 us|layout 2 ua|current 0|previous 1|locks 0,0|done 1" "$(seen)"
 check "Reconfigure to ru,us,ua: a new client" "ru:Russian,us:English (US),ua:Ukrainian current=0 previous=1 locks=0,0" "$(kb state)"
 check "Reconfigure: last goes to the next layout" "1" "$(rel last)"
 check "Reconfigure: and last again back to the first" "0" "$(rel last)"
 check "Reconfigure: a set for the old keymap is ignored" "0" "$(kb setserial 0 1 | sed 's/.* current=\([^ ]*\) .*/\1/')"
 rc 's|<keyboard>|<keyboard><layoutScope>window</layoutScope>|'
-labwc --reconfigure; sleep 1
+atoll --reconfigure; sleep 1
 focus c
 check "Reconfigure: a window not in focus forgets its layouts" "0 1" "$(cur) $(rel last)"
 kill "$watcher"
 echo DONE
-labwc --exit
+atoll --exit
 EOF
 
 result=0
@@ -421,15 +421,15 @@ for MODE in window global plain one bad variants five overview grab vanish; do
 EOF
 	rm -f "$run/out" "$run/next" "$run/pid"
 	rc=0
-	MODE=$MODE timeout 120 stdbuf -o0 labwc -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
-	# the scenario outlives a labwc that crashed, and would go on in the next one
+	MODE=$MODE timeout 120 stdbuf -o0 atoll -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
+	# the scenario outlives an atoll that crashed, and would go on in the next one
 	if [ "$rc" != 0 ] && [ -s "$run/pid" ]; then kill "$(cat "$run/pid")" 2>/dev/null || :; fi
 	echo "--- keyboard, $MODE"
 	cat "$run/out"
-	if [ -s "$run/next" ]; then echo "FAIL $(cat "$run/next"): labwc ended here (exit $rc)"; result=1; fi
-	if [ "$rc" = 124 ]; then echo "keyboard test ($MODE): labwc ran past 120 s and was stopped"; fi
+	if [ -s "$run/next" ]; then echo "FAIL $(cat "$run/next"): atoll ended here (exit $rc)"; result=1; fi
+	if [ "$rc" = 124 ]; then echo "keyboard test ($MODE): atoll ran past 120 s and was stopped"; fi
 	if [ "$rc" != 0 ] || ! grep -q '^DONE' "$run/out" || grep -q '^FAIL' "$run/out"; then
-		echo "keyboard test failed ($MODE, labwc exit $rc); last lines of the labwc log:"
+		echo "keyboard test failed ($MODE, atoll exit $rc); last lines of the atoll log:"
 		grep -v -e '^ ' -e '^$' "$run/log" | tail -n 20
 		result=1
 	fi

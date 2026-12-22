@@ -1,7 +1,7 @@
 project(
-  'labwc',
+  'atoll',
   'c',
-  version: '0.20.3',
+  version: '0.1.0',
   license: 'GPL-2.0-only',
   meson_version: '>=0.59.0',
   default_options: [
@@ -40,15 +40,37 @@ add_project_arguments(cc.get_supported_arguments([
   '-Wno-expansion-to-defined',
 ]), language: 'c')
 
-version='"@0@"'.format(meson.project_version())
-git = find_program('git', native: true, required: false)
-if git.found()
-  git_commit = run_command([git, 'describe', '--dirty'], check: false)
-  if git_commit.returncode() == 0
-    version = '"@0@"'.format(git_commit.stdout().strip())
+# The labwc release Atoll stands on: raised when the next one is merged (CONTRIBUTING.md).
+labwc_base = '0.20.3'
+
+# The commit atoll --version names. git archive writes it into data/commit (.gitattributes), so an archive
+# of a release knows it without git, also inside another git repository; a clone asks git.
+fs = import('fs')
+commit = fs.read('data/commit').strip()
+if commit.startswith('$')
+  commit = ''
+  git = find_program('git', native: true, required: false)
+  if git.found()
+    git_commit = run_command(
+      [git, '-C', meson.current_source_dir(), 'describe', '--always', '--dirty', '--abbrev=12', '--exclude=*'],
+      check: false,
+    )
+    if git_commit.returncode() == 0
+      commit = git_commit.stdout().strip()
+    endif
   endif
+else
+  commit = commit.substring(0, 12)
 endif
-add_project_arguments('-DLABWC_VERSION=@0@'.format(version), language: 'c')
+base = 'labwc ' + labwc_base
+if commit != ''
+  base += ', ' + commit
+endif
+add_project_arguments(
+  '-DATOLL_VERSION="@0@"'.format(meson.project_version()),
+  '-DATOLL_BASE="@0@"'.format(base),
+  language: 'c',
+)
 
 wlroots = dependency(
   'wlroots-0.20',

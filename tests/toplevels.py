@@ -4,7 +4,7 @@
 # Print "<identifier> <app-id>" for every toplevel the compositor lists through
 # ext-foreign-toplevel-list-v1. The identifier is what grim -T takes to capture
 # one window (ext-image-copy-capture with a foreign toplevel source).
-# Used by packages/labwc/test.sh.
+# Used by tests/test.sh.
 from pywayland.client import Display
 from pywayland.protocol.ext_foreign_toplevel_list_v1 import (
     ExtForeignToplevelListV1,

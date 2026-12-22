@@ -21,7 +21,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 build=${1:?usage: sh tests/asan-run.sh BUILD}
-prog=$build/labwc
+prog=$build/atoll
 [ -x "$prog" ] || { echo "asan-run: no program at $prog" >&2; exit 2; }
 if [ ! -e /dev/udmabuf ]; then
 	if [ "${CI:-}" = true ]; then

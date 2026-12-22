@@ -5,7 +5,7 @@
 # for server-side decorations, takes the size the compositor configures (never below its
 # minimum, as a real client does) and writes "WIDTH HEIGHT" to $RUN/APP_ID.size after every
 # change, and the least width and height the compositor ever asked for to $RUN/APP_ID.asked. Used by
-# packages/labwc/outputs.sh.
+# tests/outputs.sh.
 import os
 import sys
 

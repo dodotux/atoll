@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 The Dodotux authors
 #
-# Pixel checks for packages/labwc/test.sh, on binary PPM files from grim -t ppm. The test draws
+# Pixel checks for tests/test.sh, on binary PPM files from grim -t ppm. The test draws
 # blue windows (title, border and terminal background all one blue) on a white background.
 #
 #   check-shot.py screen <screen.ppm> <windows>
 #       Finds the windows as blue areas, left to right, and checks for each one that:
 #       - all four corners are rounded: the pixel 2 px inside each corner of its outline is not blue
-#         (Labwc without patch 0003 leaves the bottom corners of a decorated window square, and
+#         (labwc leaves the bottom corners of a decorated window square, and
 #         every corner of a client-side decorated one);
 #       - it is not cut: the pixel 2 px inside the middle of each side is blue;
 #       - it casts a soft shadow: just below it the background is darker than white, far below

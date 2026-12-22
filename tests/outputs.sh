@@ -2,11 +2,11 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# Test of patch 0007: a floating window taken to a smaller output fits it. Run by test.sh after
+# Test of the window sizes: a floating window taken to a smaller output fits it. Run by test.sh after
 # workspaces.sh, with its environment (headless, software GLES2). Two outputs side by side, a
 # small one of 1280x720 whose usable area starts 30 px down (<margin>, as a top panel reserves)
 # and a large one of 2560x1440; windows are sized-window.py clients, which report the size they
-# are given, and their places come from labwc's scene dump (the Debug action).
+# are given, and their places come from atoll's scene dump (the Debug action).
 #   - The large output switched off: a window larger than the small one is fitted into its usable
 #     area, title bar visible; a window with a minimum size larger than that is not asked for less
 #     (sized-window.py writes what it is asked for), title bar at the top left. Switched on
@@ -129,7 +129,7 @@ key 400 400 F2
 check "MoveToOutput to the large output: the size it had there" "2000 1200" "$(size big)"
 key 2000 700 F1
 check "MoveToOutput back: the size given there" "900 500" "$(size big)"
-# placed (centred, labwc's default) for that size, not for the size it had: 902 x 528 with its
+# placed (centred, the default) for that size, not for the size it had: 902 x 528 with its
 # border and title bar, in the small output's usable area 0,30 1280x690
 check "MoveToOutput back: centred for that size" "190 138" "$(geo big | cut -d' ' -f1-2)"
 set -- $(geo minw)
@@ -186,16 +186,16 @@ wlr-randr --output HEADLESS-2 --off; sleep 1
 check "fixedPosition: not fitted" "2000 1200" "$(size fixed)"
 wlr-randr --output HEADLESS-2 --on --custom-mode 2560x1440 --pos 1280,0; sleep 1
 echo DONE
-labwc --exit
+atoll --exit
 EOF
 
 rc=0
-timeout 300 stdbuf -o0 labwc -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
+timeout 300 stdbuf -o0 atoll -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
 [ "$rc" != 124 ] || echo "outputs test: no end within 300 s"
 echo "--- outputs"
 cat "$run/out"
 if [ "$rc" != 0 ] || ! grep -q '^DONE' "$run/out" || grep -q '^FAIL' "$run/out"; then
-	echo "outputs test failed (labwc exit $rc); last lines of the labwc log:"
+	echo "outputs test failed (atoll exit $rc); last lines of the atoll log:"
 	grep -v -e '^ ' -e '^$' "$run/log" | tail -n 20
 	exit 1
 fi

@@ -2,20 +2,20 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# Test of patch 0009: a root pipe menu that fails gives the input back. Run by test.sh after
+# Test of pipe menus: a root one that fails gives the input back. Run by test.sh after
 # keyboard.sh, with its environment (headless, software GLES2). Key bindings open root pipe menus
-# (ShowMenu); Super+X writes a line to a file, so whether it runs tells whether labwc is still in
+# (ShowMenu); Super+X writes a line to a file, so whether it runs tells whether atoll is still in
 # the menu mode, where every key goes to the menu.
 #   - A working root pipe menu opens and holds the input until Escape.
 #   - One that prints nothing, prints no XML, prints broken XML, prints a menu with no items or does
-#     not answer within labwc's 4 s gives the input back: the next binding runs.
-#   - Escape before a slow one answers gives the input back at once; labwc lives through its late
+#     not answer within atoll's 4 s gives the input back: the next binding runs.
+#   - Escape before a slow one answers gives the input back at once; atoll lives through its late
 #     answer (whether that answer draws a menu is not seen: keys pass either way).
 #   - A pipe menu that fails under a static menu leaves the static menu open (it is on the screen);
 #     one with no items there runs its program once, however often it is selected again.
-#   - labwc exits cleanly.
+#   - atoll exits cleanly.
 # A pipe menu program that cannot be started at all (fork or pipe failing) is not provoked here:
-# that path is checked by reading the patch.
+# that path is checked by reading the code.
 # Exit status 0 when every check passes.
 run=$(mktemp -d)
 mkdir -p "$run/config"
@@ -105,16 +105,16 @@ check "a pipe menu with no items under a static menu runs its program once" "1" 
 	"$(cat "$RUN/itemless-runs" 2>/dev/null | wc -l)"
 esc
 echo DONE
-labwc --exit
+atoll --exit
 EOF
 
 rc=0
-timeout 120 stdbuf -o0 labwc -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
+timeout 120 stdbuf -o0 atoll -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
 [ "$rc" != 124 ] || echo "pipe menu test: no end within 120 s"
 echo "--- pipemenu"
 cat "$run/out"
 if [ "$rc" != 0 ] || ! grep -q '^DONE' "$run/out" || grep -q '^FAIL' "$run/out"; then
-	echo "pipe menu test failed (labwc exit $rc); last lines of the labwc log:"
+	echo "pipe menu test failed (atoll exit $rc); last lines of the atoll log:"
 	grep -v -e '^ ' -e '^$' "$run/log" | tail -n 20
 	exit 1
 fi

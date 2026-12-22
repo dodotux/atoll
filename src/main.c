@@ -45,7 +45,7 @@ static const struct option long_options[] = {
 };
 
 static const char labwc_usage[] =
-"Usage: labwc [options...]\n"
+"Usage: atoll [options...]\n"
 "  -c, --config <file>      Specify config file (with path)\n"
 "  -C, --config-dir <dir>   Specify config directory\n"
 "  -d, --debug              Enable full logging, including debug information\n"
@@ -70,8 +70,8 @@ static void
 print_version(void)
 {
 	#define FEATURE_ENABLED(feature) (HAVE_##feature ? "+" : "-")
-	printf("labwc %s (%sxwayland %snls %srsvg %slibsfdo) wlroots-%d.%d.%d\n",
-		LABWC_VERSION,
+	printf("atoll %s (%s)\n", ATOLL_VERSION, ATOLL_BASE);
+	printf("%sxwayland %snls %srsvg %slibsfdo wlroots-%d.%d.%d\n",
 		FEATURE_ENABLED(XWAYLAND),
 		FEATURE_ENABLED(NLS),
 		FEATURE_ENABLED(RSVG),
@@ -247,7 +247,7 @@ main(int argc, char *argv[])
 	/*
 	 * Set environment variable LABWC_PID to the pid of the compositor
 	 * so that SIGHUP and SIGTERM can be sent to specific instances using
-	 * `kill -s <signal> <pid>` rather than `killall -s <signal> labwc`
+	 * `kill -s <signal> <pid>` rather than `killall -s <signal> atoll`
 	 */
 	char pid[32];
 	snprintf(pid, sizeof(pid), "%d", getpid());
@@ -258,10 +258,10 @@ main(int argc, char *argv[])
 	}
 
 	/* useful for helper programs */
-	if (setenv("LABWC_VER", LABWC_VERSION, true) < 0) {
+	if (setenv("LABWC_VER", ATOLL_VERSION, true) < 0) {
 		wlr_log_errno(WLR_ERROR, "unable to set LABWC_VER");
 	} else {
-		wlr_log(WLR_DEBUG, "LABWC_VER=%s", LABWC_VERSION);
+		wlr_log(WLR_DEBUG, "LABWC_VER=%s", ATOLL_VERSION);
 	}
 
 	if (!getenv("XDG_RUNTIME_DIR")) {
@@ -272,7 +272,7 @@ main(int argc, char *argv[])
 	increase_nofile_limit();
 
 	if (string_null_or_empty(server.title_fmt)) {
-		server.title_fmt = "labwc - %o";
+		server.title_fmt = "atoll - %o";
 	}
 
 	server_init();

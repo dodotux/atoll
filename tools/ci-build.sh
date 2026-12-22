@@ -10,7 +10,8 @@
 #      that are gone with their first frame; any report of the sanitizers fails it (leaks too, but
 #      those that tests/lsan.supp names, in libraries that are not ours);
 #   2. a plain build, meson install as root into the system, then tests/test.sh on the installed
-#      program: the rendering, workspaces, outputs, the keyboard layout protocol and pipe menus.
+#      program: the rendering, workspaces, outputs, the keyboard layout protocol, pipe menus
+#      and the names it goes by.
 # Rendering needs /dev/udmabuf (software GLES2 through udmabuf buffers): the container gets it when the
 # machine has it. Without it tests/test.sh skips the rendering, which in CI (CI=true) fails the run.
 # Only the files git knows at HEAD are built; nothing is downloaded but Debian's packages.
@@ -32,12 +33,13 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM HUP
 # Only the files git knows: nothing untracked or ignored reaches the build.
 git archive --format=tar HEAD | tar -xf - -C "$work" || die "cannot take the files of HEAD"
+commit=$(git rev-parse HEAD) || die "cannot name the commit of HEAD"
 [ -z "$(git status --porcelain --untracked-files=no)" ] ||
 	echo "ci-build: the working tree has changes HEAD does not; HEAD is built" >&2
 device=
 if [ -e /dev/udmabuf ]; then device="--device /dev/udmabuf"; fi
 # shellcheck disable=SC2086 # device is one option or none
-docker run --rm $device -v "$work:/src:ro" -e CI="${CI:-}" "$image" sh -euc '
+docker run --rm $device -v "$work:/src:ro" -e CI="${CI:-}" -e ATOLL_COMMIT="$commit" "$image" sh -euc '
 	export DEBIAN_FRONTEND=noninteractive
 	apt-get update -qq
 	echo "--- installing what the build and the tests need"
@@ -47,7 +49,7 @@ docker run --rm $device -v "$work:/src:ro" -e CI="${CI:-}" "$image" sh -euc '
 		librsvg2-dev libsfdo-dev libwlroots-0.20-dev libxkbcommon-dev libxml2-dev wayland-protocols xwayland \
 		libscenefx-0.5-dev libcmocka-dev \
 		binutils file libgl1-mesa-dri libegl-mesa0 grim foot swaybg python3-pywayland fonts-dejavu-core wtype \
-		wlr-randr wlrctl fuzzel libwayland-dev xz-utils >/dev/null
+		wlr-randr wlrctl fuzzel libwayland-dev xz-utils git >/dev/null
 	echo "--- the build with the sanitizers"
 	meson setup /tmp/asan /src --werror -Db_sanitize=address,undefined -Db_lundef=false -Dtest=enabled >/dev/null
 	meson compile -C /tmp/asan

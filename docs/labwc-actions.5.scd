@@ -262,6 +262,12 @@ Actions are used in menus and keyboard/mouse bindings.
 	Toggle omnipresent (visible on all workspaces / sticky) for the focused
 	window.
 
+*<action name="SetKeyboardLayout" to="value" />*
+	Switch the keyboard layout. *to* is the number of a layout in
+	*XKB_DEFAULT_LAYOUT*, counted from 0, or one of "next", "prev" and
+	"last". "last" goes back to the layout used before. With
+	*<keyboard layoutScope="window">* that layout is kept for each window.
+
 *<action name="ToggleKeybinds" />*
 	Stop handling keybinds/mousebinds other than ToggleKeybinds itself.
 	This can be used to allow A-Tab and similar keybinds/mousebinds to be

@@ -846,6 +846,12 @@ References:
 	Stores the keyboard layout either globally or per window and restores
 	it when switching back to the window. Default is global.
 
+*<keyboard><layoutOnLock>* [number]
+	Switch to this layout when the session is locked, and back to the one
+	in use before when it is unlocked. Layouts are counted from 0, in the
+	order of *XKB_DEFAULT_LAYOUT*. Unset by default, so locking leaves the
+	layout alone.
+
 *<keyboard><keybind key="" layoutDependent="" onRelease="" allowWhenLocked=""
 overrideInhibition="">*
 	Define a *key* binding in the format *modifier-key*, where supported
@@ -1689,6 +1695,7 @@ This is the full list of interfaces that can be controlled with this mechanism:
 - `ext_workspace_manager_v1`
 - `ext_image_copy_capture_manager_v1`
 - `ext_output_image_capture_source_manager_v1`
+- `dodo_keyboard_layout_manager_v1`
 
 ## ENVIRONMENT VARIABLES
 

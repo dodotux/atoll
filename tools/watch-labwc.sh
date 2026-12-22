@@ -4,9 +4,9 @@
 #
 # Tells when labwc has a release Atoll does not stand on yet (.github/workflows/watch.yml, every day). The
 # newest X.Y.Z tag of labwc's repository (foreign-source in checks.conf) is compared with labwc_base in
-# meson.build, the release under Atoll. A newer one gets an issue under the label watch-labwc, opened once
-# (an issue is known by its title); any other open issue under that label is closed: its release was merged,
-# or a newer one is out. The label belongs to the watch. By version, not by what the branch labwc holds:
+# meson.build, the release under Atoll. A newer one gets an issue under the label watch-labwc, opened once: an
+# issue is known by its title, and one a person closed is not opened again. Any other open issue under that
+# label is closed: its release was merged, or a newer one is out. The label belongs to the watch. By version, not by what the branch labwc holds:
 # some old releases of labwc were made beside its main line and are on no branch.
 #
 # Only a tag of three numbers is ever read or printed, so no text from outside reaches the log or an issue.
@@ -39,15 +39,16 @@ else title="labwc $newest is released (Atoll stands on $base)"; echo "$title"; f
 label=watch-labwc
 gh label create "$label" --color FBCA04 --force --description "Opened and closed by .github/workflows/watch.yml" >/dev/null ||
 	die "could not make the label $label"
-gh issue list --label "$label" --state open --limit 100 --json number,title --jq '.[] | "\(.number)\t\(.title)"' >"$work/open" ||
-	die "could not list the open issues of the watch"
+gh issue list --label "$label" --state all --limit 500 --json number,state,title \
+	--jq '.[] | "\(.number)\t\(.state)\t\(.title)"' >"$work/issues" || die "could not list the issues of the watch"
 known=
-while IFS='	' read -r n t; do
+while IFS='	' read -r n state t; do
 	case $n in '' | *[!0-9]*) die "gh listed an issue without a number" ;; esac
 	if [ -n "$title" ] && [ "$t" = "$title" ]; then known=1; continue; fi
+	[ "$state" = OPEN ] || continue
 	gh issue close "$n" --comment "Merged, or a newer release is out." >/dev/null || die "could not close issue $n"
 	echo "closed issue $n"
-done <"$work/open"
+done <"$work/issues"
 if [ -n "$title" ] && [ -z "$known" ]; then
 	printf '%s\n' "https://github.com/labwc/labwc/releases/tag/$newest" "" \
 		"How a release is merged: CONTRIBUTING.md, \"Merging a labwc release\"." \

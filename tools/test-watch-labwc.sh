@@ -20,13 +20,34 @@ unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_C
 mkdir -p "$work/bin" "$work/home" "$work/tree/tools"
 cat >"$work/bin/gh" <<'GH'
 #!/bin/sh
-# gh stand-in: issue list from the JSON list in $STUB/issues through the caller's --jq; the rest logged, the
-# body of a new issue kept. Any call fails when its first two words are in $STUB/fails.
+# gh stand-in. issue list: from the JSON list in $STUB/issues as gh answers, by --label, --state and --limit,
+# with the fields of --json, through --jq. The rest is logged, the body of a new issue kept; an issue may only
+# get a label "label create" made in this run, which --force lets succeed on one that is there. Any call fails
+# when its first two words are in $STUB/fails.
 [ ! -e "$STUB/fails" ] || ! grep -Fxq "$1 $2" "$STUB/fails" || { echo "gh stand-in: HTTP 502" >&2; exit 1; }
-what="$1 $2"
-[ "$what" != "issue list" ] || { while [ "$1" != --jq ]; do shift; done; jq -r "$2" "$STUB/issues"; exit; }
-echo "$*" >>"$STUB/log"
-while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$STUB/body"; shift; done
+what="$1 $2" name=$3 all="$*"
+label= state=open limit=30 json= jq= body= force=
+while [ $# -gt 0 ]; do
+	case $1 in
+	--label) label=$2 ;; --state) state=$2 ;; --limit) limit=$2 ;; --json) json=$2 ;; --jq) jq=$2 ;;
+	--body-file) body=$2 ;; --force) force=1 ;;
+	esac
+	shift
+done
+case $what in
+"issue list")
+	jq --arg l "$label" --arg s "$state" --argjson n "$limit" --arg f "$json" '
+		map(select($l == "" or (.labels | index($l)))) | map(select($s == "all" or (.state | ascii_downcase) == $s))
+		| .[:$n] | map(with_entries(select(.key as $k | $f | split(",") | index($k))))' "$STUB/issues" | jq -r "$jq"
+	exit ;;
+"label create")
+	[ -n "$force" ] || { echo "gh stand-in: label with name $name already exists" >&2; exit 1; }
+	echo "$name" >"$STUB/label" ;;
+"issue create")
+	[ -s "$STUB/label" ] && [ "$label" = "$(cat "$STUB/label")" ] || { echo "gh stand-in: no label '$label'" >&2; exit 1; }
+	cp "$body" "$STUB/body" ;;
+esac
+echo "$all" >>"$STUB/log"
 GH
 chmod +x "$work/bin/gh"
 cp "$root/tools/watch-labwc.sh" "$root/tools/checks-conf.sh" "$work/tree/tools/"
@@ -42,7 +63,7 @@ watch() {
 	shift 2
 	git -C "$work/up" tag -l | while IFS= read -r t; do git -C "$work/up" tag -d "$t" >/dev/null; done
 	for t in "$@"; do git -C "$work/up" -c tag.gpgsign=false tag "$t"; done
-	rm -f "$work/log" "$work/body"
+	rm -f "$work/log" "$work/body" "$work/label"
 	out=$(HOME="$work/home" STUB="$work" PATH="$work/bin:$PATH" GIT_ALLOW_PROTOCOL=file sh "$work/tree/tools/watch-labwc.sh" 2>&1) && rc=0 || rc=$?
 	did=$(sed -n 's/^issue create .*--title \(.*\) --body-file .*/open \1/p; s/^issue close \([0-9]*\) .*/close \1/p' "$work/log" 2>/dev/null | tr '\n' ';')
 }
@@ -51,14 +72,29 @@ expect() {
 	if [ "$rc" = "$2" ] && [ "$did" = "$3" ] && { [ -z "${4:-}" ] || printf '%s\n' "$out" | grep -qF -- "$4"; }; then echo "PASS $1"
 	else echo "FAIL $1 (exit $rc, want $2; did '$did', want '$3'): $(printf '%s' "$out" | tail -n 2 | tr '\n' ' ')"; failures=$((failures + 1)); fi
 }
-old='[{"number":4,"title":"labwc 0.20.4 is released (Atoll stands on 0.20.3)"}]'
+# <number> <state> <version> [label]: an issue of the watch, or a stranger's under another label
+issue() { printf '{"number":%s,"state":"%s","labels":["%s"],"title":"labwc %s is released (Atoll stands on 0.20.3)"}' "$1" "$2" "${4:-watch-labwc}" "$3"; }
+old="[$(issue 4 OPEN 0.20.4)]"
 
 watch 0.20.3 '[]' 0.9.8 0.20.2 0.20.3
 expect "the newest release is the base: nothing opened" 0 "" "labwc 0.20.3 is the newest release"
 watch 0.20.3 '[]' 0.9.8 0.20.3 0.20.4
 expect "a newer release: an issue" 0 "open labwc 0.20.4 is released (Atoll stands on 0.20.3);"
-if grep -q '/releases/tag/0\.20\.4$' "$work/body" 2>/dev/null; then echo "PASS the issue links the release"
-else echo "FAIL the issue links the release"; failures=$((failures + 1)); fi
+if [ "$(cat "$work/body" 2>/dev/null)" = "https://github.com/labwc/labwc/releases/tag/0.20.4
+
+How a release is merged: CONTRIBUTING.md, \"Merging a labwc release\".
+The watch closes this issue when labwc_base in meson.build is 0.20.4." ]; then echo "PASS the issue links the release and the recipe"
+else echo "FAIL the issue links the release and the recipe: $(tr '\n' ' ' <"$work/body")"; failures=$((failures + 1)); fi
+if grep -q '^## Merging a labwc release$' "$root/CONTRIBUTING.md"; then echo "PASS the recipe is where the issue says"
+else echo "FAIL the recipe is where the issue says"; failures=$((failures + 1)); fi
+watch 0.20.3 "[$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4
+expect "its issue closed by a person: not opened again" 0 ""
+watch 0.20.4 "[$(issue 7 OPEN 0.20.4 bug),$(issue 4 CLOSED 0.20.4)]" 0.20.3 0.20.4
+expect "an issue without the label and one closed long ago: left alone" 0 ""
+watch 0.20.4 "[$(issue 5 OPEN 0.20.2),$(issue 4 OPEN 0.20.4)]" 0.20.4
+expect "two issues out of date: both closed" 0 "close 5;close 4;"
+watch 0.20.4 '[{"number":"x","state":"OPEN","labels":["watch-labwc"],"title":"t"}]' 0.20.4
+expect "a list that is not of issues: nothing closed" 2 "" "without a number"
 watch 0.20.3 "$old" 0.20.3 0.20.4
 expect "its issue is open: nothing done" 0 ""
 watch 0.20.3 "$old" 0.20.3 0.20.4 0.20.10
@@ -67,7 +103,7 @@ watch 0.20.4 "$old" 0.20.3 0.20.4
 expect "the release merged: its issue closed" 0 "close 4;"
 watch 0.20.3 '[]' 0.20.3 0.21.0-rc1 v0.22.0 '1.0.0;x'
 expect "tags of another form: not releases" 0 "" "labwc 0.20.3 is the newest release"
-watch 0.20.3 "$old" 0.20.2 0.20.4
+watch 0.20.3 "$old" 0.20.2 0.20.30 0.20.4
 expect "no tag of the base: could not tell, nothing done" 2 "" "no tag 0.20.3"
 printf '[url "%s/none"]\n\tinsteadOf = https://example.invalid/labwc\n' "$work" >"$work/home/.gitconfig"
 watch 0.20.3 "$old" 0.20.3
@@ -75,6 +111,13 @@ expect "labwc's repository does not answer: could not tell, nothing done" 2 "" "
 printf '[url "%s"]\n\tinsteadOf = https://example.invalid/labwc\n' "$work/up" >"$work/home/.gitconfig"
 watch '' "$old" 0.20.3
 expect "no base in meson.build: could not tell, nothing done" 2 "" "no labwc_base"
+echo 'own-part yes' >"$work/tree/checks.conf"
+watch 0.20.3 "$old" 0.20.3
+expect "checks.conf names no source: could not tell, nothing done" 2 "" "names no foreign-source"
+printf 'foreign-branch labwc\nforeign-source https://example.invalid/labwc\n' >"$work/tree/checks.conf"
+echo "label create" >"$work/fails"
+watch 0.20.3 "$old" 0.20.3 0.20.5
+expect "the label cannot be made: nothing done" 2 "" "could not make the label"
 echo "issue list" >"$work/fails"
 watch 0.20.3 "$old" 0.20.3 0.20.4
 expect "the issues cannot be listed: none opened" 2 "" "could not list"

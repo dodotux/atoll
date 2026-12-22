@@ -17,7 +17,10 @@
 #     left as labwc wrote it. tools/, .githooks/, scripts/ and the workflows are left out: most of tools/
 #     is the check core, whose own tests commit files without the line.
 #   - labwc_base in meson.build, the labwc release atoll --version names, is the version meson.build of a
-#     foreign commit says: raised when a release is merged, and not before.
+#     foreign commit says: raised when a release is merged, and not before. lint.yml gives only the foreign
+#     commit the tree stands on; the hook gives the branch too, which is ahead while a release is merged;
+#   - no file under .github/ is labwc's, the same as a foreign commit holds: a workflow a release adds comes
+#     in without a conflict and would run here.
 # The paths come on stdin, one a line, relative to ROOT; a path that is not there was deleted and is
 # skipped. A name git quotes (it starts with ") is refused: name files in plain ASCII. FOREIGN is a commit
 # of the foreign branch (tools/foreign-history.sh ref, base); with none, every file is ours.
@@ -78,6 +81,16 @@ while IFS= read -r f; do
 		*) refuse "$f: labwc_base is '$ours', the labwc release it stands on is$theirs" ;;
 		esac
 	fi
+	case $f in
+	.github/*)
+		for c in "$@"; do
+			if git cat-file blob "$c:$f" 2>/dev/null | cmp -s - "$p" && git cat-file -e "$c:$f" 2>/dev/null; then
+				refuse "$f: labwc's own file for its repository; remove it (git rm)"
+				break
+			fi
+		done
+		;;
+	esac
 	kind=
 	case $f in
 	meson.build | meson_options.txt | meson.options) kind=source ;;

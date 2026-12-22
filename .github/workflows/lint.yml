@@ -38,10 +38,10 @@ jobs:
           persist-credentials: false
       - name: Atoll's checks of its files
         run: |
-          F=$(sh tools/foreign-history.sh ref)
+          # Only the commit of labwc the tree stands on: the branch itself may be a release ahead.
           B=$(sh tools/foreign-history.sh base)
-          [ -n "$F" ] || { echo "no foreign branch: checks.conf names labwc, which this checkout lacks" >&2; exit 2; }
-          git ls-files | sh tools/check-atoll.sh . "$F" "$B"
+          [ -n "$B" ] || { echo "the tree stands on no commit of labwc's: checks.conf names the branch labwc" >&2; exit 2; }
+          git ls-files | sh tools/check-atoll.sh . "$B"
       - name: Tests of those checks
         run: tools/test-check-atoll.sh
       - name: Tests of the watch over labwc's releases

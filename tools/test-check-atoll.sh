@@ -171,7 +171,32 @@ base "labwc_base = '9.9.9'"
 case_ "a version of a dependency there is not the release: refused" 1 "meson.build" "labwc_base is '9.9.9'" "$r1"
 base "# no base"
 case_ "no labwc_base: refused" 1 "meson.build" "labwc_base is ''" "$r1"
+put src/meson.build "# SPDX-License-Identifier: GPL-2.0-only"
+case_ "a meson.build below the top: not asked for the release" 0 "src/meson.build" "" "$r1"
 case_ "a foreign commit whose meson.build says no version: could not check" 2 "meson.build" "says no version" "$v1"
+
+echo "== the files of labwc's repository"
+mkdir -p "$up/.github/workflows"
+printf 'name: theirs\n' >"$up/.github/workflows/new.yml"
+printf 'name: build of theirs\n' >"$up/.github/workflows/build.yml"
+: >"$up/.github/empty"
+git --work-tree="$up" add -A
+git --work-tree="$up" commit -q -m workflows
+w=$(git rev-parse HEAD)
+fresh
+put .github/workflows/new.yml "name: theirs"
+put .github/workflows/build.yml "name: ours"
+put .github/workflows/lint.yml "name: ours"
+: >"$tree/.github/empty"
+case_ "a workflow of labwc's as it is: refused" 1 ".github/workflows/new.yml" "new.yml: labwc's own file" "$w"
+case_ "an empty file of labwc's there: refused" 1 ".github/empty" "empty: labwc's own file" "$w"
+case_ "a workflow of ours where labwc has one, and one it does not have: pass" 0 ".github/workflows/build.yml
+.github/workflows/lint.yml" "" "$w"
+: >"$tree/.github/ours"
+case_ "an empty file labwc does not have: pass" 0 ".github/ours" "" "$w"
+case_ "the workflow brought by the second foreign commit: refused" 1 ".github/workflows/new.yml" "labwc's own file" "$v1" "$w"
+mkdir -p "$tree/src"; cp "$up/src/old.c" "$tree/src/old.c"
+case_ "a source of labwc's as it is: pass" 0 "src/old.c" "" "$w"
 
 echo "== usage"
 fresh

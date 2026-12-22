@@ -198,11 +198,11 @@ if [ "$MODE" = grab ]; then
 	say 1234
 	check "unlocked: the program gets the keys again" "closed 10" "$(menu)"
 	kill "$window"; windows 0
-	fuzzel --dmenu < /dev/null > "$RUN/launcher" 2>/dev/null & launcher=$!
+	fuzzel --keyboard-focus=exclusive --dmenu < /dev/null > "$RUN/launcher" 2>/dev/null & launcher=$!
 	sleep 1
 	say before
 	check "launcher open: it gets the keys" "gone, printed 'before'" "$(launcher)"
-	fuzzel --dmenu < /dev/null > "$RUN/launcher" 2>/dev/null & launcher=$!
+	fuzzel --keyboard-focus=exclusive --dmenu < /dev/null > "$RUN/launcher" 2>/dev/null & launcher=$!
 	sleep 1
 	check "launcher open again" "open, printed ''" "$(launcher)"
 	lock

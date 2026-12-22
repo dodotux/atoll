@@ -2,8 +2,8 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# Three short headless runs of a build with AddressSanitizer and UndefinedBehaviorSanitizer
-# (tools/ci-build.sh). In each the compositor starts on software GLES2 (Mesa llvmpipe) and opens a foot
+# Headless runs of a build with AddressSanitizer and UndefinedBehaviorSanitizer (tools/ci-build.sh).
+# First three short ones. In each the compositor starts on software GLES2 (Mesa llvmpipe) and opens a foot
 # window with server-side decorations, rounded corners and a shadow, and a screenshot is taken:
 #   window    then it exits;
 #   overview  then the desktop overview is opened, which dims the white background, and it exits with the
@@ -15,6 +15,10 @@
 # anything: a memory error or undefined behaviour stops it at once (halt_on_error), a leak fails the exit,
 # but those tests/lsan.supp names. The same environment as tests/test.sh, which explains the software
 # cursor.
+#
+# Then the tests of the installed program, workspaces.sh, outputs.sh, keyboard.sh and pipemenu.sh, on the
+# sanitized one, all at once. Each looks at the exit status of the compositor in every run, and a report of
+# the sanitizers, a leak too, makes that a failure.
 #
 # Usage: sh tests/asan-run.sh BUILD   BUILD: the meson build directory that holds the sanitized program
 # Exit: 0 passed, 1 failed, 2 could not run (no /dev/udmabuf in CI, no program).
@@ -110,6 +114,29 @@ for MODE in window overview lock; do
 	else
 		echo "last lines of the log:"
 		tail -n 40 "$run/log"
+		result=1
+	fi
+done
+
+# The other tests find the sanitized program first in PATH.
+mkdir "$run/bin"
+ln -s "$(cd "$build" && pwd)/atoll" "$run/bin/atoll"
+export PATH="$run/bin:$PATH"
+# They start the compositor through stdbuf, whose preloaded library comes ahead of the sanitizer's.
+export ASAN_OPTIONS="$ASAN_OPTIONS:verify_asan_link_order=0"
+tests="workspaces outputs keyboard pipemenu"
+for t in $tests; do
+	mkdir -m 700 "$run/xdg-$t"
+	{ XDG_RUNTIME_DIR="$run/xdg-$t" sh "$here/$t.sh" > "$run/$t.log" 2>&1 && : > "$run/$t.passed"; } &
+done
+wait
+for t in $tests; do
+	n=$(grep -c '^ok ' "$run/$t.log") || :
+	if [ -e "$run/$t.passed" ] && [ "$n" -gt 0 ]; then
+		echo "ok   the sanitized build, $t.sh: $n checks pass and the sanitizers report nothing"
+	else
+		echo "FAIL the sanitized build, $t.sh:"
+		sed 's/^ok /passed /' "$run/$t.log"
 		result=1
 	fi
 done

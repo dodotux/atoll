@@ -20,7 +20,7 @@
 #      pixel, check-shot.py luma) and shows a strip of thumbnails at the top; the pointer (wlrctl)
 #      clicks a thumbnail to go to its desktop, "+" to add one while the overview stays, and the
 #      "x" over a hovered thumbnail to remove one; Escape, Left and Return, another keybind and
-#      the toggle key again close it. The thumbnails are placed by the output size alone, so the
+#      the toggle key again close it; a held toggle key opens it once. The thumbnails are placed by the output size alone, so the
 #      test clicks at fixed points.
 #   4. Without the options: one workspace group spans both outputs, as in stock Labwc.
 # Exit status 0 when every check passes.
@@ -105,6 +105,11 @@ if [ "$MODE" = overview ]; then
 	check "the toggle key closes" "clear HEADLESS-1: 1 *2|HEADLESS-2: *1" "$(dim) $(ws)"
 	toggle; click 1200 680
 	check "a click beside the strip closes" "clear HEADLESS-1: 1 *2|HEADLESS-2: *1" "$(dim) $(ws)"
+	# held past the delay of the key repeat (600 ms); its keybind also counts how often it ran
+	: > "$RUN/held"
+	key -M ctrl -M alt -P Down -s 1500 -p Down -m alt -m ctrl; sleep 0.4
+	check "a held key opens the overview once" 1 "$(grep -c held "$RUN/held")"
+	check "a held key leaves the overview open" dimmed "$(dim)"
 	echo DONE; labwc --exit; exit
 fi
 if [ "$MODE" = stock ]; then
@@ -162,6 +167,7 @@ echo DONE
 labwc --exit
 EOF
 
+printf 'echo held >> "%s/held"\n' "$run" > "$run/held.sh"
 result=0
 for MODE in per-output slide overview stock; do
 	if [ "$MODE" = stock ]; then
@@ -187,6 +193,7 @@ for MODE in per-output slide overview stock; do
     <keybind key="A-n"><action name="GoToDesktop" to="right" add="no"/></keybind>
     <keybind key="A-F12"><action name="Debug"/></keybind>
     <keybind key="C-A-Up"><action name="ToggleDesktopOverview"/></keybind>
+    <keybind key="C-A-Down"><action name="ToggleDesktopOverview"/><action name="Execute" command="sh $run/held.sh"/></keybind>
   </keyboard>
   <windowRules>
     <windowRule identifier="a"><action name="MoveTo" x="100" y="100"/></windowRule>

@@ -30,6 +30,7 @@ enum lab_key_handled {
 	LAB_KEY_HANDLED_FALSE = 0,
 	LAB_KEY_HANDLED_TRUE = 1,
 	LAB_KEY_HANDLED_TRUE_AND_VT_CHANGED,
+	LAB_KEY_HANDLED_TRUE_AND_NO_REPEAT,
 };
 
 struct keysyms {
@@ -570,15 +571,20 @@ handle_compositor_keybindings(struct keyboard *keyboard,
 		 * 'pressed-sent' keys to the new surface.
 		 */
 		key_state_store_pressed_key_as_bound(event->keycode);
+		/* Before actions_run(), which resets cur_keybind */
+		bool toggles_overview =
+			actions_contain_desktop_overview(&cur_keybind->actions);
 		if (server.input_mode == LAB_INPUT_STATE_OVERVIEW
-				&& !actions_contain_desktop_overview(&cur_keybind->actions)) {
+				&& !toggles_overview) {
 			/* Any other keybind leaves the overview and runs */
 			desktop_overview_close(/*animate*/ true);
 		}
 		if (!cur_keybind->on_release) {
 			actions_run(NULL, &cur_keybind->actions, NULL);
 		}
-		return LAB_KEY_HANDLED_TRUE;
+		/* A held key does not open and close the overview over and over */
+		return toggles_overview ? LAB_KEY_HANDLED_TRUE_AND_NO_REPEAT
+			: LAB_KEY_HANDLED_TRUE;
 	}
 
 	if (!locked && server.input_mode == LAB_INPUT_STATE_OVERVIEW) {
@@ -677,11 +683,9 @@ handle_key(struct wl_listener *listener, void *data)
 		 * Super_L) because it is only for our own internal use with
 		 * keybinds and it messes up modifier-onRelease-keybinds.
 		 */
-		/* A held key does not open and close the overview over and over */
 		if (!is_modifier(keyboard->wlr_keyboard, event->keycode)
 				&& event->state == WL_KEYBOARD_KEY_STATE_PRESSED
-				&& !(cur_keybind && actions_contain_desktop_overview(
-					&cur_keybind->actions))) {
+				&& handled != LAB_KEY_HANDLED_TRUE_AND_NO_REPEAT) {
 			start_keybind_repeat(keyboard, event);
 		}
 	} else if (!input_method_keyboard_grab_forward_key(keyboard, event)) {

@@ -106,6 +106,7 @@ XDG_SESSION_TYPE
 XCURSOR_SIZE
 XCURSOR_THEME
 ATOLL_PID
+ATOLL_VER
 ```
 
 This behavior is enabled by default whenever atoll uses the "DRM" wlroots
@@ -153,7 +154,7 @@ example: *ATOLL_DEBUG_FOO=1 atoll*.
 	Enable debug and info logging for libsfdo, for example for parsing of
 	.desktop files and searching for icons. Note that libsfdo error logging
 	is always enabled regardless of this environment variable but will only
-	be shown with the *-V|--version* option.
+	be shown with the *-V|--verbose* option.
 
 *ATOLL_DEBUG_DIR_CONFIG_AND_THEME*
 	Increase logging of paths for config files (for example rc.xml,

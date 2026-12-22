@@ -669,13 +669,16 @@ extending outward from the snapped edge.
 	The name of the Openbox theme to use. It is not set by default.
 
 *<theme><icon>*
-	The name of the icon theme to use. Inherits *<theme><name>* if not set.
+	The name of the icon theme to use. Inherits *<theme><name>* if not set,
+	and is Adwaita when that is not set either. An icon the theme does not
+	have is looked for in hicolor.
 
 *<theme><fallbackAppIcon>*
 	The name of the icon to use as a fallback when the application icon
 	(e.g. window icon in the titlebar) is not available. The name follows
 	the ones specified in "Icon=" entries in desktop files.
-	Default is 'application-x-executable'.
+	Default is 'application-x-executable', which Adwaita has and hicolor
+	does not.
 
 *<theme><titlebar><layout>*
 	Selection and order of buttons in a window's titlebar.

@@ -44,13 +44,18 @@ add_project_arguments(cc.get_supported_arguments([
 labwc_base = '0.20.3'
 
 # The commit atoll --version names. git archive writes it into data/commit (.gitattributes), so an archive
-# of a release knows it without git, also inside another git repository; a clone asks git.
+# of a release knows it without git; a clone asks git. Files copied without either into another repository
+# have no commit: git would name that repository's.
 fs = import('fs')
 commit = fs.read('data/commit').strip()
 if commit.startswith('$')
   commit = ''
   git = find_program('git', native: true, required: false)
+  top = ''
   if git.found()
+    top = run_command([git, '-C', meson.current_source_dir(), 'rev-parse', '--show-toplevel'], check: false).stdout().strip()
+  endif
+  if top != '' and fs.is_samepath(top, meson.current_source_dir())
     git_commit = run_command(
       [git, '-C', meson.current_source_dir(), 'describe', '--always', '--dirty', '--abbrev=12', '--exclude=*'],
       check: false,
@@ -58,6 +63,9 @@ if commit.startswith('$')
     if git_commit.returncode() == 0
       commit = git_commit.stdout().strip()
     endif
+  endif
+  if commit == ''
+    warning('no commit for atoll --version: not an archive made by git, nor a clone git may read')
   endif
 else
   commit = commit.substring(0, 12)

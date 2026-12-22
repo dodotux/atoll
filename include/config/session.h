@@ -12,20 +12,20 @@ void session_run_script(const char *script);
 
 /**
  * session_environment_init - set environment variables based on <key>=<value>
- * pairs in `${XDG_CONFIG_DIRS:-/etc/xdg}/labwc/environment` with user override
+ * pairs in `${XDG_CONFIG_DIRS:-/etc/xdg}/atoll/environment` with user override
  * in `${XDG_CONFIG_HOME:-$HOME/.config}`
  */
 void session_environment_init(void);
 
 /**
  * session_autostart_init - run autostart file as shell script
- * Note: Same as `sh ~/.config/labwc/autostart` (or equivalent XDG config dir)
+ * Note: Same as `sh ~/.config/atoll/autostart` (or equivalent XDG config dir)
  */
 void session_autostart_init(void);
 
 /**
  * session_shutdown - run session shutdown file as shell script
- * Note: Same as `sh ~/.config/labwc/shutdown` (or equivalent XDG config dir)
+ * Note: Same as `sh ~/.config/atoll/shutdown` (or equivalent XDG config dir)
  */
 void session_shutdown(void);
 

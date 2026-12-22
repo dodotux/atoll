@@ -1895,6 +1895,10 @@ post_processing(void)
 	if (!rc.icon_theme_name && rc.theme_name) {
 		rc.icon_theme_name = xstrdup(rc.theme_name);
 	}
+	if (!rc.icon_theme_name) {
+		/* hicolor alone has no icon for a window without one */
+		rc.icon_theme_name = xstrdup("Adwaita");
+	}
 
 	if (!rc.title_layout_loaded) {
 #if HAVE_LIBSFDO

@@ -58,14 +58,14 @@
 # _JAVA_AWT_WM_NONREPARENTING=0
 
 ##
-## This allows xdg-desktop-portal-wlr to function (e.g. for screen-recording).
-## It is automatically set to "atoll:wlroots" by atoll though, so it is only
+## This lets xdg-desktop-portal find atoll-portals.conf (e.g. for screen-recording).
+## It is automatically set to "Atoll" by atoll though, so it is only
 ## included here for completeness. Again, atoll will not over-write an
 ## already set environment variable, so if you need it set to something else,
 ## then uncomment and adjust.
 ##
 
-# XDG_CURRENT_DESKTOP=atoll:wlroots
+# XDG_CURRENT_DESKTOP=Atoll
 
 ##
 ## This causes a virtual output to be created automatically whenever there

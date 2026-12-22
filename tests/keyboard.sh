@@ -57,6 +57,7 @@ export WLR_HEADLESS_OUTPUTS=1 RUN="$run" HERE="$here"
 
 cat > "$run/scenario.sh" <<'EOF'
 exec > "$RUN/out" 2>&1
+echo $$ > "$RUN/pid"
 kb() { python3 -I "$HERE/keyboard.py" "$RUN/proto" "$@" 2>/dev/null; }
 cur() { kb state | sed 's/.* current=\([^ ]*\) .*/\1/'; }
 prev() { kb state | sed 's/.* previous=\([^ ]*\) .*/\1/'; }
@@ -214,29 +215,32 @@ if [ "$MODE" = grab ]; then
 	echo DONE; labwc --exit; exit
 fi
 if [ "$MODE" = vanish ]; then
-	# next names the check the step after it is for: this script ends with labwc when labwc crashes in that
-	# step, and the loop below then names the check
+	# next names the check the steps after it are for: when labwc crashes in them, the loop below names it
 	next() { about=$1; echo "$1" > "$RUN/next"; }
 	screen() { rm -f "$RUN/ctl/"*; python3 -I "$HERE/lock-surface.py" "$1" "$RUN/ctl" > "$RUN/ctl/out" & sleep 1.2; }
 	there() { if [ -n "$(kb state)" ]; then echo there; else echo gone; fi; }
 	: > "$RUN/typed"
 	foot --app-id a sh -c "cat > '$RUN/typed'" 2>/dev/null &
 	windows 1; focus a
+	next "the window gets what is typed"
 	say 1
-	check "the window gets what is typed" "1" "$(typed)"
+	check "$about" "1" "$(typed)"
+	next "a lock screen shown: it gets the keys, the window none"
 	screen show
 	say 22
-	check "a lock screen shown: it gets the keys, the window none" "shown 3 1" "$(cat "$RUN/ctl/out" "$RUN/ctl/keys" | tr '\n' ' ')$(typed)"
+	check "$about" "shown 3 1" "$(cat "$RUN/ctl/out" "$RUN/ctl/keys" | tr '\n' ' ')$(typed)"
+	next "a lock screen shown, then unlocked: the window gets the keys"
 	unlock
 	say 3
-	check "a lock screen shown, then unlocked: the window gets the keys" "1 3" "$(typed)"
+	check "$about" "1 3" "$(typed)"
 	next "a lock surface gone with its first frame: labwc is there, still locked"
 	screen vanish
 	say 44
 	check "$about" "shown there 1 3" "$(cat "$RUN/ctl/out") $(there) $(typed)"
+	next "a lock surface gone, then unlocked: the window gets the keys"
 	unlock
 	say 5
-	check "a lock surface gone, then unlocked: the window gets the keys" "1 3 5" "$(typed)"
+	check "$about" "1 3 5" "$(typed)"
 	next "unlocked with the first frame: labwc is there, the window gets the keys"
 	screen unlock
 	say 6
@@ -246,9 +250,10 @@ if [ "$MODE" = vanish ]; then
 	focus a # refused, as the session is still locked
 	say 77
 	check "$about" "dropped there 1 3 5 6" "$(cat "$RUN/ctl/out") $(there) $(typed)"
+	next "a lock client dropped: another one locks and unlocks"
 	screen show; unlock
 	say 8
-	check "a lock client dropped: another one locks and unlocks" "1 3 5 6 8" "$(typed)"
+	check "$about" "1 3 5 6 8" "$(typed)"
 	rm "$RUN/next"
 	echo DONE; labwc --exit; exit
 fi
@@ -414,9 +419,11 @@ for MODE in window global plain one bad variants five overview grab vanish; do
   </keyboard>
 </labwc_config>
 EOF
-	rm -f "$run/out" "$run/next"
+	rm -f "$run/out" "$run/next" "$run/pid"
 	rc=0
 	MODE=$MODE timeout 120 stdbuf -o0 labwc -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
+	# the scenario outlives a labwc that crashed, and would go on in the next one
+	if [ "$rc" != 0 ] && [ -s "$run/pid" ]; then kill "$(cat "$run/pid")" 2>/dev/null || :; fi
 	echo "--- keyboard, $MODE"
 	cat "$run/out"
 	if [ -s "$run/next" ]; then echo "FAIL $(cat "$run/next"): labwc ended here (exit $rc)"; result=1; fi

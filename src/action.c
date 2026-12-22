@@ -1379,7 +1379,7 @@ run_action(struct view *view, struct action *action,
 		break;
 	case ACTION_TYPE_MOVETO_CURSOR:
 		wlr_log(WLR_ERROR,
-			"Action MoveToCursor is deprecated. To ensure your config works in future labwc "
+			"Action MoveToCursor is deprecated. To ensure your config works in future atoll "
 			"releases, please use <action name=\"AutoPlace\" policy=\"cursor\">");
 		if (view) {
 			view_place_by_policy(view, /* allow_cursor */ true,

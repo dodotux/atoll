@@ -425,7 +425,7 @@ parse_hexstr(const char *hex, float *rgba)
 		rgba[3] = atoi(hex + 8) / 100.0;
 		wlr_log(WLR_ERROR,
 			"The theme uses deprecated alpha notation %s, please convert to "
-			"#rrggbbaa to ensure your config works on newer labwc releases", hex);
+			"#rrggbbaa to ensure your config works on newer atoll releases", hex);
 	} else if (len == 9) {
 		/* Inline alpha encoding like #aabbccff */
 		rgba[3] = (hex_to_dec(hex[7]) * 16 + hex_to_dec(hex[8])) / 255.0;

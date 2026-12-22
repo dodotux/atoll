@@ -21,6 +21,10 @@
 #     file of the login screen, and the portals file is installed under that name in lower case, as
 #     xdg-desktop-portal looks it up. A name set before is kept. The systemd unit that marks the session
 #     is installed.
+#   - Super+Return, one of the default key bindings, starts atoll-sensible-terminal; an error in rc.xml and
+#     a prompt are shown by atoll-nag. Both helpers are Atoll's own programs.
+#   - The strings of the installed programs name labwc only where a format does (the theme directory, the
+#     root element), as the release Atoll stands on, and as names from the source in assertions.
 # Not seen here: the title and the app id of the window Atoll opens in when it runs inside another
 # compositor. wlroots sends them with the first frame, and on software GLES2 there is none.
 # Exit status 0 when every check passes, 2 when it could not test.
@@ -127,4 +131,46 @@ check "the portals file is found by that name" "default=wlr;*" \
 	"$(grep '^default=' "$data/xdg-desktop-portal/$(echo "${name:-none}" | tr '[:upper:]' '[:lower:]')-portals.conf")"
 check "the user unit of the session" "Description=Atoll session" \
 	"$(grep '^Description=' /usr/lib/systemd/user/atoll-session.target)"
+
+echo "--- names, helpers"
+# The dialogs on the screen, by their command lines
+cat > "$run/look.sh" <<'LOOK'
+nags() { for p in /proc/[0-9]*; do [ "$(cat "$p/comm" 2>/dev/null)" = atoll-nag ] && tr '\0' ' ' < "$p/cmdline" && echo; done; }
+wait_for() { i=0; while ! "$@" && [ $i -lt 40 ]; do sleep 0.1; i=$((i + 1)); done; }
+wtype -M logo -k Return -m logo
+wait_for test -s "$RUN/terminal"
+nag() { nags | grep -q "$1"; }
+wait_for nag 'Config errors'
+nags > "$RUN/nag-errors"
+wtype -M logo -k p -m logo
+wait_for nag 'really'
+nags > "$RUN/nag-prompt"
+atoll --exit
+LOOK
+# The terminal: atoll-sensible-terminal runs $TERMINAL
+printf '#!/bin/sh\necho started > %s\n' "$run/terminal" > "$run/term"
+chmod +x "$run/term"
+start RUN="$run" TERMINAL="$run/term"
+check "Super+Return starts atoll-sensible-terminal" started "$(cat "$run/terminal" 2>/dev/null)"
+cat > "$HOME/.config/atoll/rc.xml" <<'XML'
+<atoll_config>
+  <keyboard>
+    <default/>
+    <keybind key="W-p"><action name="If"><prompt message="really"/><then><action name="None"/></then></action></keybind>
+    <keybind key="W-q"><action name="NoSuchAction"/></keybind>
+  </keyboard>
+</atoll_config>
+XML
+rm "$run/terminal"
+start RUN="$run" TERMINAL="$run/term"
+rm "$HOME/.config/atoll/rc.xml"
+check "an error in rc.xml is shown by atoll-nag" 1 "$(grep -c 'Config errors detected' "$run/nag-errors")"
+check "a prompt is shown by atoll-nag" 1 "$(grep -c 'message really' "$run/nag-prompt")"
+check "atoll-nag --version names the program" "atoll-nag $version" "$(atoll-nag --version)"
+for p in atoll atoll-nag; do
+	check "the strings of $p name labwc only where they may" "" \
+		"$(strings -d "$(command -v $p)" | grep -iE 'labwc|labnag|lab-sens' |
+			grep -vxF -e '%s/%s/%s/labwc/%s' -e .labwc_config -e "labwc $base${short:+, $short}" \
+				-e build_theme_path_labwc -e ../../src/clients/labnag.c -e ../../../src/clients/labnag.c)"
+done
 exit $result

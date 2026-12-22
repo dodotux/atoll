@@ -9,7 +9,7 @@
 #   - no C source or header includes the wlroots scene header, <wlr/types/wlr_scene.h>: Atoll renders its
 #     scene graph with SceneFX, which exports the same wlr_scene_* API, and a file that saw the wlroots
 #     header would build against the wrong structures. A labwc release that brings the include back is
-#     refused until the merge includes <scenefx/types/wlr_scene.h> instead (docs/merging-labwc.md);
+#     refused until the merge includes <scenefx/types/wlr_scene.h> instead (CONTRIBUTING.md);
 #   - a file of ours in the program carries an SPDX line (SPDX-License-Identifier:) in its first 12 lines:
 #     under src/, include/, clients/, protocols/, data/, t/ and tests/ every C source and header, meson
 #     file, script (by its #! line or by .sh, .py), XML, template (.in) and desktop entry, and the top

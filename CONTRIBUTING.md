@@ -25,8 +25,15 @@ Git doesn't turn hooks on by itself, so run this once in every clone:
 tools/setup-clone.sh --no-word-list
 ```
 
-It has to end with "0 failed". Maintainers leave the option out, because they
-have a list of words that must not be published. You need gitleaks and
+If you made a fork on GitHub with only the `dev` branch, fetch the `labwc` branch
+too. The hooks refuse every commit without it.
+
+```sh
+git fetch https://github.com/dodotux/atoll labwc:labwc
+```
+
+The setup has to end with "0 failed". Maintainers leave the option out, because
+they have a list of words that must not be published. You need gitleaks and
 shellcheck installed.
 
 The hooks look at commit messages, secrets, shell scripts and Cyrillic text, and
@@ -68,9 +75,15 @@ git fetch --no-tags https://github.com/labwc/labwc refs/tags/X.Y.Z:refs/tags/X.Y
 git branch -f labwc 'X.Y.Z^{commit}'
 git switch dev
 git merge labwc
+git push origin labwc dev
 ```
 
-Keep our `README.md`, `CONTRIBUTING.md` and `.github/` when they conflict.
+Push both branches together. With only `dev` pushed, CI would take labwc's new
+commits for ours.
+
+If the hook refuses a file that includes `<wlr/types/wlr_scene.h>`, change that
+line to `<scenefx/types/wlr_scene.h>` and add it to the merge. Keep our
+`README.md`, `CONTRIBUTING.md` and `.github/` when they conflict.
 
 ## Rules
 

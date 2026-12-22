@@ -340,8 +340,6 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 	 * until the lock screen shows its surface
 	 */
 	seat_focus_lock_surface(&server.seat, NULL);
-	/* After the focus left the window, so that the window keeps its layout */
-	keyboard_layout_lock(/* first */ !replacing);
 
 	struct output *output;
 	wl_list_for_each(output, &server.outputs, link) {
@@ -359,6 +357,12 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 
 	manager->locked = true;
 	manager->lock = lock;
+	/*
+	 * After the focus left the window, so that the window keeps its layout,
+	 * and once locked: a change of the layout may close an open window
+	 * switcher, which gives the focus to a window
+	 */
+	keyboard_layout_lock(/* first */ !replacing);
 	wlr_session_lock_v1_send_locked(lock);
 }
 

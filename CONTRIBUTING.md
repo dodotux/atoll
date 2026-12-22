@@ -62,8 +62,7 @@ and in CI a missing device fails the run.
 ## Branches
 
 - `dev` is where work happens. Open pull requests against it.
-- `main` holds what has been released. Only `tools/release.sh` moves it, and the
-  first release will create it.
+- `main` holds what has been released. Only `tools/release.sh` moves it.
 - `labwc` is labwc's history up to the release we stand on. Nothing of ours is
   ever committed to it, and the hooks and CI check that.
 

@@ -1,6 +1,6 @@
 # News
 
-## 0.1.0 (not released yet)
+## 0.1.0 - 2026-12-22
 
 The first release of Atoll.
 

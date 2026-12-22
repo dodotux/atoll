@@ -44,3 +44,5 @@ jobs:
           git ls-files | sh tools/check-atoll.sh . "$F" "$B"
       - name: Tests of those checks
         run: tools/test-check-atoll.sh
+      - name: Tests of the watch over labwc's releases
+        run: tools/test-watch-labwc.sh

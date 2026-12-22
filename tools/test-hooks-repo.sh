@@ -74,6 +74,22 @@ git rm -q tools/test-check-atoll.sh
 printf '# once more\n' >>tools/check-atoll.sh && git add tools/check-atoll.sh
 commit "the check staged and its tests removed: refused" fail "chore: the check without tests" "did NOT run"
 
+# The other tools of Atoll's own: a stand-in for each and for its tests, which fail when the tool says so.
+for t in watch-labwc release; do
+	put "tools/$t.sh" '#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+echo works'
+	put "tools/test-$t.sh" "#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+grep -q works \"\$(dirname \"\$0\")/$t.sh\""
+	commit "$t.sh and its tests staged, they pass: goes through" pass "chore: $t"
+	put "tools/$t.sh" '#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+echo broken'
+	commit "$t.sh staged, its tests fail: refused" fail "chore: break $t" "tools/test-$t.sh"
+	git reset -q --hard
+done
+
 # With foreign history the hook hands the check two foreign commits: the foreign branch and the one HEAD
 # stands on (they differ while a labwc release is merged: the branch is moved first). The throwaway
 # repository takes checks.conf without the keys (docs/checks.md), so these cases write them and a branch

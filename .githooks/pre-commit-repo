@@ -11,7 +11,8 @@
 #     wlroots scene header, a file of ours in the program carries its SPDX line (seconds). The files of
 #     labwc are told by the foreign commits of tools/foreign-history.sh: the foreign branch and the one
 #     HEAD stands on;
-#   - the tests of that check (tools/test-check-atoll.sh, seconds) when it or its tests change.
+#   - the tests of a tool of Atoll's own (tools/test-<name>.sh, seconds) when it or they change: that check,
+#     the watch over labwc's releases (tools/watch-labwc.sh) and the release script (tools/release.sh).
 # Building and testing the compositor is CI's work (build.yml), never the hook's.
 set -eu
 export LC_ALL=C
@@ -41,13 +42,15 @@ case $rc in
 *) stop "Atoll's checks could not run (above, exit $rc): commit refused" ;;
 esac
 
-if git diff --cached --quiet --no-renames -- tools/check-atoll.sh tools/test-check-atoll.sh; then
-	:
-elif [ ! -f "$snap/tools/test-check-atoll.sh" ]; then
-	refuse "tools/test-check-atoll.sh is not in this commit: the tests of tools/check-atoll.sh did NOT run"
-elif ! env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY \
-	sh "$snap/tools/test-check-atoll.sh" >"$logs/test" 2>&1; then
-	grep -e '^FAIL' -e 'failed$' -e 'missing' "$logs/test" >&2 || tail -n 15 "$logs/test" >&2
-	refuse "the tests of tools/check-atoll.sh failed (above): tools/test-check-atoll.sh"
-fi
+for t in check-atoll watch-labwc release; do
+	if git diff --cached --quiet --no-renames -- "tools/$t.sh" "tools/test-$t.sh"; then
+		:
+	elif [ ! -f "$snap/tools/test-$t.sh" ]; then
+		refuse "tools/test-$t.sh is not in this commit: the tests of tools/$t.sh did NOT run"
+	elif ! env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY \
+		sh "$snap/tools/test-$t.sh" >"$logs/test" 2>&1; then
+		grep -e '^FAIL' -e 'failed$' -e 'missing' "$logs/test" >&2 || tail -n 15 "$logs/test" >&2
+		refuse "the tests of tools/$t.sh failed (above): tools/test-$t.sh"
+	fi
+done
 [ "$blocked" = 0 ]

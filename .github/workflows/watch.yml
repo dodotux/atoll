@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 The Dodotux authors
+#
+# Looks every day whether labwc has a release Atoll does not stand on yet, and keeps an issue about it
+# (tools/watch-labwc.sh). GitHub runs a schedule from the default branch, dev. Nothing is merged or built
+# here: a release of labwc is merged by hand (CONTRIBUTING.md).
+name: watch
+
+on:
+  schedule:
+    # Not on the hour: GitHub drops and delays scheduled runs at busy times.
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  labwc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for a new release of labwc
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: tools/watch-labwc.sh

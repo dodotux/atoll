@@ -5,7 +5,7 @@
 # Test of patch 0008: the dodo_keyboard_layout_v1 protocol, the SetKeyboardLayout action and
 # <layoutOnLock>. Run by test.sh after the SceneFX checks, with its environment (headless, software
 # GLES2). keyboard.py is the client; its bindings are made here from the protocol of this tree,
-# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Labwc runs seven times:
+# protocols/dodo-keyboard-layout-v1.xml, the file the compositor is built with. Labwc runs eight times:
 #   window  layouts us,ru,ua, <layoutScope>window</layoutScope>, <layoutOnLock>0</layoutOnLock>:
 #           the state on bind (before any switch the previous layout is the next one), last in a
 #           window that has not switched yet, set and set_relative from one client
@@ -30,7 +30,11 @@
 #   variants us,us,ru with the variants ,intl: each layout gets the variant at its place, the last
 #           one, which has none, the default;
 #   five    us,ru,ua,de,fr with a variant: the keymap holds four layouts, the codes do not match
-#           them, so neither codes nor variants are sent.
+#           them, so neither codes nor variants are sent;
+#   overview  us,ru, window scope, <layoutOnLock>0</layoutOnLock>, the session locked while the desktop
+#           overview is open, as an idle timer does: the window under the lock gets no keys, it gets
+#           them again after the unlock, and a desktop changed behind the overview does not bring the
+#           layout of its window to the lock screen.
 # Headless labwc has no physical keyboard: the layout is that of the keyboard group itself, which
 # only labwc and the protocol see (programs type with the layout of their own keyboard). What reaches
 # it only through a physical keyboard (grp:* toggles, Caps Lock, a switch through a member of the
@@ -129,6 +133,49 @@ if [ "$MODE" = plain ]; then
 	check "no layoutOnLock: the lock leaves the layout" "1" "$(cur)"
 	unlock
 	check "no layoutOnLock: after the unlock" "1" "$(cur)"
+	echo DONE; labwc --exit; exit
+fi
+if [ "$MODE" = overview ]; then
+	# the brightness of the white background at the bottom right, clear of the window and the strip
+	dim() {
+		grim -t ppm "$RUN/o.ppm"
+		v=$(python3 -I "$HERE/check-shot.py" luma "$RUN/o.ppm" 1240 700)
+		case $v in
+			'' | *[!0-9]*) echo "no-shot($v)" ;;
+			*) if [ "$v" -lt 200 ]; then echo dimmed; else echo clear; fi ;;
+		esac
+	}
+	toggle() { wtype -M ctrl -M alt -k Up -m alt -m ctrl; sleep 0.8; }
+	typed() { tr '\n' ' ' < "$RUN/typed" | sed 's/ $//'; }
+	# the pause lets the window take the keymap of wtype's keyboard: without it the first key may be lost
+	say() { wtype -s 300 "$1" -k Return; sleep 0.4; }
+	swaybg -c ffffff 2>/dev/null &
+	: > "$RUN/typed"
+	foot --app-id a sh -c "cat > '$RUN/typed'" 2>/dev/null &
+	windows 1; focus a
+	say before
+	check "overview: the window gets what is typed" "before" "$(typed)"
+	check "overview: closed" clear "$(dim)"
+	toggle
+	check "overview: open" dimmed "$(dim)"
+	lock
+	say secret
+	check "locked with the overview open: the window gets no keys" "before" "$(typed)"
+	unlock
+	say after
+	check "unlocked: the window gets the keys again" "before after" "$(typed)"
+	# b on desktop 2 with layout 1; behind the overview of desktop 1 a client goes to desktop 2
+	kb set 0 >/dev/null
+	python3 -I "$HERE/workspaces.py" HEADLESS-1 2; sleep 0.3
+	term b; windows 2; focus b; kb set 1 >/dev/null
+	python3 -I "$HERE/workspaces.py" HEADLESS-1 1; sleep 0.3; focus a
+	toggle
+	check "overview: open again" dimmed "$(dim)"
+	python3 -I "$HERE/workspaces.py" HEADLESS-1 2; sleep 0.3
+	lock
+	check "locked with the overview open on another desktop: layoutOnLock" "0" "$(cur)"
+	unlock
+	check "unlocked: the layout of the window there" "1" "$(cur)"
 	echo DONE; labwc --exit; exit
 fi
 if [ "$MODE" = global ]; then
@@ -259,7 +306,8 @@ labwc --exit
 EOF
 
 result=0
-for MODE in window global plain one bad variants five; do
+for MODE in window global plain one bad variants five overview; do
+	desktops=
 	case $MODE in
 		window) layouts=us,ru,ua; keyboard='<layoutScope>window</layoutScope><layoutOnLock>0</layoutOnLock>' ;;
 		global) layouts=us,ru,ua; keyboard='<layoutOnLock>1</layoutOnLock>' ;;
@@ -268,12 +316,15 @@ for MODE in window global plain one bad variants five; do
 		bad) layouts=us,,ru; variants=,intl; keyboard='<layoutOnLock>x</layoutOnLock>' ;;
 		variants) layouts=us,us,ru; variants=,intl; keyboard='' ;;
 		five) layouts=us,ru,ua,de,fr; variants=,,,neo; keyboard='' ;;
+		overview) layouts=us,ru; desktops='<desktops number="2" prefix="" popupTime="0"/>'
+			keyboard='<layoutScope>window</layoutScope><layoutOnLock>0</layoutOnLock>' ;;
 	esac
 	printf 'XKB_DEFAULT_LAYOUT=%s\n' "$layouts" > "$run/config/environment"
 	case $MODE in bad | variants | five) printf 'XKB_DEFAULT_VARIANT=%s\n' "$variants" >> "$run/config/environment" ;; esac
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
 <labwc_config>
+  $desktops
   <keyboard>
     $keyboard
     <keybind key="A-F5" allowWhenLocked="yes"><action name="SetKeyboardLayout" to="2"/></keybind>
@@ -284,6 +335,7 @@ for MODE in window global plain one bad variants five; do
     <keybind key="A-F10"><action name="SetKeyboardLayout" to="foo"/></keybind>
     <keybind key="A-F11"><action name="SetKeyboardLayout" to=""/></keybind>
     <keybind key="A-F12"><action name="SetKeyboardLayout" to="4294967297"/></keybind>
+    <keybind key="C-A-Up"><action name="ToggleDesktopOverview"/></keybind>
   </keyboard>
 </labwc_config>
 EOF

@@ -326,6 +326,12 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 	}
 	assert(wl_list_empty(&manager->lock_outputs));
 
+	/*
+	 * The overview gives the focus back to a window when it closes, so it
+	 * has to close before the focus is taken from the windows below
+	 */
+	desktop_overview_close(/*animate*/ false);
+
 	/* Remember the focused view to restore it on unlock */
 	manager->last_active_view = server.active_view;
 	seat_focus_surface(&server.seat, NULL);
@@ -346,8 +352,6 @@ handle_new_session_lock(struct wl_listener *listener, void *data)
 	manager->lock_destroy.notify = handle_lock_destroy;
 	wl_signal_add(&lock->events.destroy, &manager->lock_destroy);
 
-	/* The lock screen gets the keyboard, not the overview */
-	desktop_overview_close(/*animate*/ false);
 	manager->locked = true;
 	manager->lock = lock;
 	wlr_session_lock_v1_send_locked(lock);

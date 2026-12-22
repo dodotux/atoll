@@ -2,7 +2,7 @@ atoll(1)
 
 # NAME
 
-atoll - a Wayland stacking compositor
+atoll - classic windows on Wayland
 
 # SYNOPSIS
 
@@ -10,7 +10,9 @@ atoll - a Wayland stacking compositor
 
 # DESCRIPTION
 
-Atoll is a stacking compositor for Wayland, a fork of labwc.
+Atoll is a Wayland compositor with floating windows, workspaces for each monitor
+and an overview of them. Panels, notifications, wallpaper and launchers are
+programs of their own. It is a fork of labwc.
 
 # SIGNALS
 

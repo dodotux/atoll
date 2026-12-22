@@ -7,9 +7,10 @@
 # working tree, with DODOTUX_SNAPSHOT naming the snapshot; pre-merge-commit runs it for the merge of a labwc
 # release too. Exit 0 passed, 1 refused (said why), other could not check. On the snapshot of what is
 # being committed, never on the working tree:
-#   - tools/check-atoll.sh on every file the commit adds or changes: no file includes the wlroots scene
-#     header, a file of ours in the program carries its SPDX line (seconds). The files of labwc are told
-#     by the foreign commits of tools/foreign-history.sh: the foreign branch and the one HEAD stands on;
+#   - tools/check-atoll.sh on every file the commit adds or changes (its type too): no file includes the
+#     wlroots scene header, a file of ours in the program carries its SPDX line (seconds). The files of
+#     labwc are told by the foreign commits of tools/foreign-history.sh: the foreign branch and the one
+#     HEAD stands on;
 #   - the tests of that check (tools/test-check-atoll.sh, seconds) when it or its tests change.
 # Building and testing the compositor is CI's work (build.yml), never the hook's.
 set -eu
@@ -24,7 +25,7 @@ logs=$(mktemp -d "${TMPDIR:-/tmp}/pre-commit-logs.XXXXXX") || stop "cannot make 
 trap 'rm -rf "$logs"' EXIT
 trap 'exit 130' INT TERM HUP
 
-git diff --cached --name-only --no-renames --diff-filter=ACM >"$logs/changed" ||
+git diff --cached --name-only --no-renames --diff-filter=ACMT >"$logs/changed" ||
 	stop "cannot list what the commit changes: Atoll's checks did NOT run"
 [ -f "$snap/tools/check-atoll.sh" ] || stop "the commit holds no tools/check-atoll.sh: Atoll's checks did NOT run"
 # The foreign commits as the commit's own checks.conf names them; none without the keys.

@@ -40,6 +40,12 @@ printf 'int b;\n' >src/b.c && git add src/b.c
 git commit -q --no-verify -m "chore: a source without its line, past the hook"
 git rm -q --ignore-unmatch src/b.c
 commit "a source without its line, deleted: goes through" pass "chore: drop b"
+ln -s a.c src/l.c && git add src/l.c
+git commit -q --no-verify -m "chore: a link to a source"
+rm src/l.c && put src/l.c "int l;"
+commit "a link that becomes a source without the line: refused" fail "feat: a source for a link" "src/l.c: no SPDX"
+git rm -q -f --ignore-unmatch src/l.c
+git commit -q --no-verify --allow-empty -m "chore: no link"
 put docs/n.md "a document needs no licence line"
 commit "a document without an SPDX line: goes through" pass "docs: a note"
 

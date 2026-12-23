@@ -16,8 +16,8 @@
 #   type NAME TYPE[,TYPE...]
 #                   change the types, for the next show
 #   ask NAME        ask the window manager to activate it (_NET_ACTIVE_WINDOW)
-# $RUN/x.done gets a line after every command the X server has carried out. It needs libX11 alone, which
-# comes with cairo. Used by tests/popups.sh.
+# $RUN/x.done gets a line after every command the X server has carried out, and "asked NAME" once a window shown
+# with showask or flashask has asked. It needs libX11 alone, which comes with cairo. Used by tests/popups.sh.
 import ctypes
 import os
 import select
@@ -185,6 +185,8 @@ while True:
             ask(event.any.window)
             if asking.pop(event.any.window) == "flashask":
                 x11.XWithdrawWindow(display, event.any.window, 0)
+                x11.XSync(display, 0)
+            append("x.done", f"asked {names[event.any.window]}\n")
     if control in select.select([x11.XConnectionNumber(display), control], [], [])[0]:
         *lines, left = (left + os.read(control, 4096)).split(b"\n")
         for line in lines:

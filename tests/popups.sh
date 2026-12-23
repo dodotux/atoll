@@ -82,6 +82,7 @@ minimize() { wlrctl toplevel minimize "app_id:$1"; until_ok minimized "$1"; slee
 send() {
 	n=$(wc -l < "$RUN/x.done")
 	echo "$*" > "$RUN/x.ctl"
+	case $1 in showask | flashask) n=$((n + 1)) ;; esac # and once the window has asked
 	until_ok eval "[ \$(wc -l < '$RUN/x.done') -gt $n ]"
 }
 # the same, and the time for atoll to act on it. A window is waited for until it is there, or the checks after
@@ -93,8 +94,11 @@ x() {
 	case $1$3 in
 		show | showask)
 			i=0
-			until shown "$2" || [ $i -ge 30 ]; do sleep 0.1; i=$((i + 1)); done
-			shown "$2" || { echo "(wlroots lost $2, showing it again)"; send hide "$2"; send "$@"; until_ok shown "$2"; }
+			until shown "$2" || [ $i -ge 100 ]; do
+				sleep 0.1; i=$((i + 1))
+				[ $((i % 30)) -ne 0 ] || { echo "(wlroots lost $2, showing it again)"; send hide "$2"; send "$@"; }
+			done
+			shown "$2" || echo "FAIL $2 is not shown"
 			;;
 		hide) until_ok hidden "$2" ;;
 		flashask) sleep 0.5; until_ok hidden "$2" ;;

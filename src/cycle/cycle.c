@@ -365,6 +365,7 @@ cycle_immediate(enum lab_cycle_dir direction, struct cycle_filter filter)
 	struct wl_list *from = (direction == LAB_CYCLE_DIR_FORWARD) && server.active_view
 		? &server.active_view->link : head;
 
+	struct view *next_view = NULL;
 	for (struct wl_list *elm = iter(from); elm != head; elm = iter(elm)) {
 		struct view *view = wl_container_of(elm, view, link);
 		if (!view_matches_criteria(view, criteria)) {
@@ -378,6 +379,16 @@ cycle_immediate(enum lab_cycle_dir direction, struct cycle_filter filter)
 		if (cycle_app_id && strcmp(view->app_id, cycle_app_id) != 0) {
 			continue;
 		}
+		/* Take a passive popup only when there is nothing else */
+		if (!view_is_passive_popup(view)) {
+			next_view = view;
+			break;
+		}
+		if (!next_view) {
+			next_view = view;
+		}
+	}
+	if (next_view) {
 		if (server.active_view && direction == LAB_CYCLE_DIR_FORWARD) {
 			/*
 			 * When cycling forward, the current active view needs to be
@@ -386,8 +397,7 @@ cycle_immediate(enum lab_cycle_dir direction, struct cycle_filter filter)
 			 */
 			view_move_to_back(server.active_view);
 		}
-		desktop_focus_view(view, true);
-		break;
+		desktop_focus_view(next_view, true);
 	}
 	cursor_update_focus();
 }
@@ -401,20 +411,26 @@ init_cycle(struct cycle_filter filter)
 	const char *cycle_app_id = get_cycle_app_id(&filter);
 
 	struct view *view;
-	for_each_view(view, &server.views, criteria) {
-		if (filter.output != CYCLE_OUTPUT_ALL) {
-			if (!view->output || !(cycle_outputs & view->output->id_bit)) {
+	/* Passive popups come last: they are on top, but nobody went to them */
+	for (int popups = 0; popups <= 1; popups++) {
+		for_each_view(view, &server.views, criteria) {
+			if (view_is_passive_popup(view) != popups) {
 				continue;
 			}
-		}
-		if (cycle_app_id && strcmp(view->app_id, cycle_app_id) != 0) {
-			continue;
-		}
+			if (filter.output != CYCLE_OUTPUT_ALL) {
+				if (!view->output || !(cycle_outputs & view->output->id_bit)) {
+					continue;
+				}
+			}
+			if (cycle_app_id && strcmp(view->app_id, cycle_app_id) != 0) {
+				continue;
+			}
 
-		if (rc.window_switcher.order == WINDOW_SWITCHER_ORDER_AGE) {
-			insert_view_ordered_by_age(&server.cycle.views, view);
-		} else {
-			wl_list_append(&server.cycle.views, &view->cycle_link);
+			if (rc.window_switcher.order == WINDOW_SWITCHER_ORDER_AGE) {
+				insert_view_ordered_by_age(&server.cycle.views, view);
+			} else {
+				wl_list_append(&server.cycle.views, &view->cycle_link);
+			}
 		}
 	}
 	if (wl_list_empty(&server.cycle.views)) {

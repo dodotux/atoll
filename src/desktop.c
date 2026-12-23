@@ -202,7 +202,9 @@ desktop_topmost_focusable_view(void)
 	struct view *view;
 	for_each_view(view, &server.views,
 			LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
-		if (!view->minimized && !view_is_passive_popup(view)) {
+		/* A passive popup that has the keyboard keeps it */
+		if (!view->minimized && (!view_is_passive_popup(view)
+				|| view == server.active_view)) {
 			return view;
 		}
 	}

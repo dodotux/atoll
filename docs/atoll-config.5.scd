@@ -511,8 +511,11 @@ this is for compatibility with Openbox.
 ## FOCUS
 
 A window gets the keyboard when it opens. Small windows of X11 programs, those of
-the types utility, toolbar, tooltip and notification, don't: a program shows them
-by itself, for example for a new message. Click one to type there.
+the types utility, toolbar, tooltip and notification, don't, unless focus follows
+the mouse and they open under it: a program shows them by itself, for example for a
+new message. Click one to type there. While you work in another program, such a
+window can't ask for the keyboard either if it belongs to a window on the screen.
+Dialogs and modal windows get the keyboard as usual.
 
 *<focus><followMouse>* [yes|no]
 	Make focus follow mouse, i.e. focus is given to window under mouse

@@ -138,6 +138,10 @@ view_contains_window_type(struct view *view, enum lab_window_type window_type)
 bool
 view_is_passive_popup(struct view *view)
 {
+	if (view_contains_window_type(view, LAB_WINDOW_TYPE_DIALOG)
+			|| view_is_modal_dialog(view)) {
+		return false;
+	}
 	return view_contains_window_type(view, LAB_WINDOW_TYPE_UTILITY)
 		|| view_contains_window_type(view, LAB_WINDOW_TYPE_TOOLBAR)
 		|| view_contains_window_type(view, LAB_WINDOW_TYPE_TOOLTIP)
@@ -2414,10 +2418,12 @@ view_move_to_front(struct view *view)
 	/*
 	 * Check whether the view is already in front, or is the root
 	 * parent of the view in front (in which case we don't want to
-	 * raise it in front of its sub-view).
+	 * raise it in front of its sub-view). A passive popup is raised
+	 * without its root, which may then be further down.
 	 */
 	struct view *front = wl_container_of(server.views.next, front, link);
-	if (view == front || view == view_get_root(front)) {
+	if (view == front || (view == view_get_root(front)
+			&& !view_is_passive_popup(front))) {
 		return;
 	}
 

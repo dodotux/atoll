@@ -3,11 +3,14 @@
 #
 # x-window.py NAME:TYPE[,TYPE...]:X,Y,WIDTH,HEIGHT[:PARENT] ... : an X11 program with these windows, made as
 # Qt makes them: none is shown yet, every one takes input and names WM_TAKE_FOCUS, NAME is its WM_CLASS
-# and title. TYPE is the end of a _NET_WM_WINDOW_TYPE_ atom (UTILITY) or a whole name (_KDE_...);
+# and title. TYPE is the end of a _NET_WM_WINDOW_TYPE_ atom (UTILITY), a whole name (_KDE_...)
+# or MODAL, which sets the state _NET_WM_STATE_MODAL;
 # PARENT is an earlier NAME, for WM_TRANSIENT_FOR.
 # It writes one byte to $RUN/NAME.keys for every key pressed in a window and reads commands, one per line,
 # from the fifo $RUN/x.ctl:
 #   show NAME       map the window
+#   showask NAME    map it and ask for its activation as soon as the X server has mapped it, as Qt does for
+#                   show() followed by activateWindow()
 #   hide NAME       unmap it, as XWithdrawWindow does
 #   type NAME TYPE[,TYPE...]
 #                   change the types, for the next show
@@ -19,8 +22,8 @@ import os
 import select
 import sys
 
-KEY_PRESS, CLIENT_MESSAGE = 2, 33
-KEY_PRESS_MASK, SUBSTRUCTURE_MASKS = 1 << 0, (1 << 19) | (1 << 20)
+KEY_PRESS, MAP_NOTIFY, CLIENT_MESSAGE = 2, 19, 33
+KEY_PRESS_MASK, STRUCTURE_MASK, SUBSTRUCTURE_MASKS = 1 << 0, 1 << 17, (1 << 19) | (1 << 20)
 XA_ATOM = 4
 
 x11 = ctypes.CDLL("libX11.so.6")
@@ -90,16 +93,23 @@ if not display:
     raise SystemExit("no X server")
 root = x11.XDefaultRootWindow(display)
 windows = {}
+modal = set()
 
 
 def atom(name):
     return x11.XInternAtom(display, name.encode(), 0)
 
 
-def set_types(window, types):
-    names = [t if t.startswith("_") else "_NET_WM_WINDOW_TYPE_" + t for t in types.split(",")]
+def set_atoms(window, property_, names):
     atoms = (Atom * len(names))(*map(atom, names))
-    x11.XChangeProperty(display, window, atom("_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, 0, atoms, len(names))
+    x11.XChangeProperty(display, window, atom(property_), XA_ATOM, 32, 0, atoms, len(names))
+
+
+def set_types(window, types):
+    types = types.split(",")
+    names = [t if t.startswith("_") else "_NET_WM_WINDOW_TYPE_" + t for t in types if t != "MODAL"]
+    set_atoms(window, "_NET_WM_WINDOW_TYPE", names)
+    (modal.add if "MODAL" in types else modal.discard)(window)
 
 
 def append(path, text):
@@ -122,24 +132,37 @@ for spec in sys.argv[1:]:
     x11.XStoreName(display, window, name.encode())
     if parent:
         x11.XSetTransientForHint(display, window, windows[parent[0]])
-    x11.XSelectInput(display, window, KEY_PRESS_MASK)
+    x11.XSelectInput(display, window, KEY_PRESS_MASK | STRUCTURE_MASK)
     append(name + ".keys", "")
+
+
+asking = set()  # windows to ask for once they are mapped
+
+
+def ask(window):
+    event = XEvent()
+    event.client = XClientMessageEvent(type=CLIENT_MESSAGE, window=window, format=32,
+                                       message_type=atom("_NET_ACTIVE_WINDOW"))
+    event.client.data[0] = 1  # asked by a program
+    x11.XSendEvent(display, root, 0, SUBSTRUCTURE_MASKS, ctypes.byref(event))
+    x11.XSync(display, 0)
 
 
 def command(verb, name, *types):
     window = windows[name]
-    if verb == "show":
+    if verb in ("show", "showask"):
+        if verb == "showask":
+            asking.add(window)
+        # A window manager clears the state of a window that is not shown, so it is set for every show
+        if window in modal:
+            set_atoms(window, "_NET_WM_STATE", ["_NET_WM_STATE_MODAL"])
         x11.XMapWindow(display, window)
     elif verb == "hide":
         x11.XWithdrawWindow(display, window, 0)
     elif verb == "type":
         set_types(window, types[0])
     elif verb == "ask":
-        event = XEvent()
-        event.client = XClientMessageEvent(type=CLIENT_MESSAGE, window=window, format=32,
-                                           message_type=atom("_NET_ACTIVE_WINDOW"))
-        event.client.data[0] = 1  # asked by a program
-        x11.XSendEvent(display, root, 0, SUBSTRUCTURE_MASKS, ctypes.byref(event))
+        ask(window)
     else:
         raise SystemExit(f"no such command: {verb}")
 
@@ -155,6 +178,9 @@ while True:
         x11.XNextEvent(display, ctypes.byref(event))
         if event.any.type == KEY_PRESS:
             append(names[event.any.window] + ".keys", "k")
+        elif event.any.type == MAP_NOTIFY and event.any.window in asking:
+            asking.remove(event.any.window)
+            ask(event.any.window)
     if control in select.select([x11.XConnectionNumber(display), control], [], [])[0]:
         *lines, left = (left + os.read(control, 4096)).split(b"\n")
         for line in lines:

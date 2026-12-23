@@ -512,6 +512,21 @@ handle_request_above(struct wl_listener *listener, void *data)
 		? VIEW_LAYER_ALWAYS_ON_TOP : VIEW_LAYER_NORMAL);
 }
 
+/*
+ * A passive popup may not take the focus from another program, unless it is
+ * a window of its own (e.g. of a launcher) and not one of a window shown.
+ */
+static bool
+may_activate(struct view *view)
+{
+	struct view *active = server.active_view;
+	struct view *parent = view->impl->get_parent(view);
+
+	return !view_is_passive_popup(view) || !parent || !parent->mapped
+		|| (active && active->impl->get_pid(active)
+			== view->impl->get_pid(view));
+}
+
 static void
 handle_request_activate(struct wl_listener *listener, void *data)
 {
@@ -524,9 +539,13 @@ handle_request_activate(struct wl_listener *listener, void *data)
 		return;
 	}
 
-	struct view *active = server.active_view;
-	if (view_is_passive_popup(view) && (!active
-			|| active->impl->get_pid(active) != view->impl->get_pid(view))) {
+	if (!view->mapped && view_is_passive_popup(view)) {
+		/* Too early to focus or to judge, handle_map() does both */
+		xwayland_view->activate_before_map = true;
+		return;
+	}
+
+	if (!may_activate(view)) {
 		wlr_log(WLR_INFO, "Ignoring focus request of a popup, its program is not active");
 		return;
 	}
@@ -836,6 +855,18 @@ handle_map(struct wl_listener *listener, void *data)
 
 	view_impl_map(view);
 	view->been_mapped = true;
+
+	/*
+	 * Qt asks for the focus as soon as the window is mapped on the
+	 * xwayland server side. Other views have it by now, a passive
+	 * popup doesn't.
+	 */
+	if (xwayland_view->activate_before_map) {
+		xwayland_view->activate_before_map = false;
+		if (may_activate(view)) {
+			desktop_focus_view(view, /*raise*/ true);
+		}
+	}
 }
 
 static void

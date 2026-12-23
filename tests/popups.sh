@@ -13,8 +13,7 @@
 #               _KDE_NET_WM_WINDOW_TYPE_OVERRIDE, which Qt gives every window without a frame. The note is
 #               shown above the other windows, "work" keeps the keyboard and stays above the meeting, and
 #               FocusOutput goes to the window under the note. A click gives the note the keyboard, and a
-#               launcher that opens and closes gives it back to the note, or leaves the note above when it
-#               did not have it. The meeting chosen while the note is on top is raised right under it.
+#               launcher that opens and closes gives it back to the window that had it. The meeting chosen while the note is on top is raised right under it.
 #   asks        the note asks to be activated: refused while another program is active, granted while its own
 #               program is.
 #   early       the same when it asks before it is on the screen, but nothing for a show that was called off,
@@ -23,16 +22,17 @@
 #               other window of its program the launcher gets the keyboard when it asks, not when it opens.
 #   types       the types TOOLBAR, TOOLTIP and NOTIFICATION are as the note's. A dialog, a window that is a
 #               dialog too ("mixed") and a modal one get the keyboard when they open.
-#   windows     the window switcher goes between the windows you work in and leaves the note for last,
-#               and NextWindowImmediate goes to the note only when no other window is left. "work"
-#               closes while the note is there: the keyboard goes to the next window, and to the note only
-#               after the last one.
+#   windows     the window switcher and NextWindowImmediate go between the windows you work in and pass the
+#               note. "work" closes while the note is there: the keyboard goes to the next window.
+#   desktop     ShowDesktop hides the note with the other windows and shows them again. A note ("helper") that
+#               another process shows for the meeting asks to be activated: refused.
 #   workspaces  you come to a workspace where the note is on top: the keyboard goes to the window under it.
 #               The note shows on a workspace you are not on, and asks: you stay on yours. It goes where the
-#               meeting went, and the launcher, which has no parent, shows where you are.
+#               meeting went, unless it is on all workspaces, and the launcher, which has no parent, shows
+#               where you are.
 #   per-output  two outputs with workspaces of their own, which look for the window to focus their own way:
 #               the first of these again; a note ("far") on another output than the meeting stays there;
-#               FocusOutput goes to it and leaves a minimized window alone.
+#               FocusOutput leaves it and a minimized window alone.
 # atoll exits cleanly in each.
 # Exit status 0 when every check passes.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -65,7 +65,7 @@ place() {
 	tail -c +$((n + 1)) "$RUN/log" | python3 -I "$HERE/scene-views.py" | tr ' ' '\n' | sed -n "s/^$1=//p"
 }
 ws() { python3 -I "$HERE/workspaces.py" | sed 's/.*: //'; }
-sizes() { for w in dialog far launcher meeting mixed modal note other work; do echo "$w $(cat "$RUN/$w.keys" 2>/dev/null | wc -c)"; done; }
+sizes() { for w in dialog far helper launcher meeting mixed modal note other work; do echo "$w $(cat "$RUN/$w.keys" 2>/dev/null | wc -c)"; done; }
 # type a key and print the windows that got it (sizes is sorted, as comm wants it). The pause lets the
 # program take the keymap of wtype's keyboard: without it the key may be lost.
 gets() {
@@ -141,7 +141,8 @@ if [ "$MODE" = shown ]; then
 	x show note
 	fuzzel --dmenu < /dev/null > /dev/null 2>&1 & launcher=$!
 	sleep 1; key -k Escape; wait $launcher
-	check "a launcher closed: the note stays above the window you work in" "other meeting work note" "$(stack)"
+	check "a launcher closed: the window you work in has the keyboard back" "work" "$(gets)"
+	x hide note; x show note
 	focus meeting
 	check "the meeting chosen with the note on top is raised under it" "other work meeting note" "$(stack)"
 fi
@@ -211,20 +212,26 @@ if [ "$MODE" = windows ]; then
 	x hide note; x show note
 	key -M alt -k F4 -m alt; key -M alt -k F4 -m alt
 	check "NextWindowImmediate passes the note" "meeting" "$(gets)"
-	x hide note; focus work
-	x show note
-	focus meeting; key -M alt -k Tab -m alt; key -M alt -k Tab -m alt # to work and back
-	check "the window switcher passes the note after its program was chosen" "meeting" "$(gets)"
 	x hide note; focus other; focus work
 	x show note
 	kill "$work"; sleep 0.8
 	check "a window closed beside a note: the keyboard goes to the next window" "other" "$(gets)"
-	x hide meeting
-	key -M alt -k F4 -m alt
-	check "NextWindowImmediate goes to the note when nothing else is left" "note" "$(gets)"
-	focus other
-	kill "$other"; sleep 0.8
-	check "the last window closed: the keyboard goes to the note" "note" "$(gets)"
+fi
+if [ "$MODE" = desktop ]; then
+	focus other; focus work; focus meeting
+	x show note
+	key -M alt -k F9 -m alt; sleep 0.4
+	check "ShowDesktop with a note hides the windows" "" "$(gets)"
+	key -M alt -k F9 -m alt; sleep 0.4
+	check "and shows them again" "ok" "$(shown work && shown other && shown meeting && shown note && echo ok)"
+	focus work
+	mkdir "$RUN/two"; mkfifo "$RUN/two/x.ctl"
+	RUN="$RUN/two" python3 -I "$HERE/x-window.py" "helper:UTILITY,NORMAL:800,60,300,100:$(cat "$RUN/meeting.id")" 2>> "$RUN/x.err" &
+	until_ok grep -q ready "$RUN/two/x.done"
+	ln -s two/helper.keys "$RUN/helper.keys"
+	echo "show helper" > "$RUN/two/x.ctl"; until_ok shown helper; sleep 0.3
+	echo "ask helper" > "$RUN/two/x.ctl"; sleep 0.5
+	check "a note of a helper process asking does not get the keyboard" "work" "$(gets)"
 fi
 if [ "$MODE" = workspaces ]; then
 	focus work
@@ -250,27 +257,36 @@ if [ "$MODE" = workspaces ]; then
 	x hide note; x hide meeting
 	x show note
 	check "a note of a hidden window shows on your workspace" "1" "$(place note)"
+	x hide note
+	key -M alt -k F2 -m alt; x show meeting; key -M alt -k F1 -m alt
+	x show note; focus note; key -M alt -k F8 -m alt; key -M alt -k F1 -m alt
+	x hide note; x show note
+	check "a note put on all workspaces shows on yours" "1" "$(place note)"
 fi
 if [ "$MODE" = per-output ]; then
+	wlrctl pointer move -5000 -5000; wlrctl pointer move 100 30; sleep 0.3 # the output the keys are about
 	focus work
 	x show note
-	key -M alt -k F2 -m alt; key -M alt -k F1 -m alt
+	key -M alt -k F2 -m alt
+	check "on workspace 2 of the first output" "1 *2" "$(ws | head -n 1)"
+	key -M alt -k F1 -m alt
 	check "a workspace of one output with a note on top: the keyboard goes to the window under it" "work" "$(gets)"
 	focus other; key -M alt -k F6 -m alt
 	minimize other; focus work
 	x show far
 	check "a note on another output than its program stays on that output" "HEADLESS-2/1" "$(place far)"
 	key -M alt -k F7 -m alt
-	check "FocusOutput with a minimized window there: the keyboard goes to the note" "far" "$(gets)"
+	check "FocusOutput with a note and a minimized window there: both are left alone" "work minimized" \
+		"$(gets) $(minimized other && echo minimized)"
 fi
 echo DONE
 atoll --exit
 EOF
 
 result=0
-for MODE in shown asks early launcher types windows workspaces per-output; do
+for MODE in shown asks early launcher types windows desktop workspaces per-output; do
 	per_output=no outputs=1; [ "$MODE" != per-output ] || { per_output=yes; outputs=2; }
-	rm -f "$run/out" "$run/x.ctl" "$run/"*.keys
+	rm -f "$run/out" "$run/x.ctl" "$run/"*.keys "$run/"*.id
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
 <atoll_config>
@@ -284,6 +300,8 @@ for MODE in shown asks early launcher types windows workspaces per-output; do
     <keybind key="A-F5"><action name="SendToDesktop" to="2"/></keybind>
     <keybind key="A-F6"><action name="MoveToOutput" output="HEADLESS-2"/></keybind>
     <keybind key="A-F7"><action name="FocusOutput" output="HEADLESS-2"/></keybind>
+    <keybind key="A-F8"><action name="ToggleOmnipresent"/></keybind>
+    <keybind key="A-F9"><action name="ToggleShowDesktop"/></keybind>
     <keybind key="A-F12"><action name="Debug"/></keybind>
   </keyboard>
   <windowRules>

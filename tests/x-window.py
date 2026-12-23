@@ -5,7 +5,7 @@
 # Qt makes them: none is shown yet, every one takes input and names WM_TAKE_FOCUS, NAME is its WM_CLASS
 # and title. TYPE is the end of a _NET_WM_WINDOW_TYPE_ atom (UTILITY), a whole name (_KDE_...)
 # or MODAL, which sets the state _NET_WM_STATE_MODAL;
-# PARENT is an earlier NAME, for WM_TRANSIENT_FOR.
+# PARENT is an earlier NAME, or the id of a window of another program, for WM_TRANSIENT_FOR.
 # It writes one byte to $RUN/NAME.keys for every key pressed in a window and reads commands, one per line,
 # from the fifo $RUN/x.ctl:
 #   show NAME       map the window
@@ -133,9 +133,10 @@ for spec in sys.argv[1:]:
     x11.XSetClassHint(display, window, ctypes.byref(XClassHint(name.encode(), name.encode())))
     x11.XStoreName(display, window, name.encode())
     if parent:
-        x11.XSetTransientForHint(display, window, windows[parent[0]])
+        x11.XSetTransientForHint(display, window, windows.get(parent[0]) or int(parent[0]))
     x11.XSelectInput(display, window, KEY_PRESS_MASK | STRUCTURE_MASK)
     append(name + ".keys", "")
+    append(name + ".id", str(window))
 
 
 asking = {}  # what to do with a window once it is mapped: showask or flashask

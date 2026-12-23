@@ -532,6 +532,12 @@ may_activate(struct view *view)
 		return !view->minimized;
 	}
 
+	/* The parent may belong to another process of the program */
+	struct view *parent = view->impl->get_parent(view);
+	if (parent && parent->mapped) {
+		return false;
+	}
+
 	struct view *other;
 	wl_list_for_each(other, &server.views, link) {
 		if (other->mapped && !view_is_passive_popup(other)
@@ -550,6 +556,7 @@ handle_map_request(struct wl_listener *listener, void *data)
 
 	/* Asked while it was hidden, or for a show that was called off */
 	xwayland_view->activate_before_map = false;
+	xwayland_view->focused_before_map = false;
 }
 
 static void

@@ -493,11 +493,10 @@ bool view_is_focusable(struct view *view);
  * shows by itself, such as the note of a new message in a call
  * @view: view to be checked
  *
- * It takes the keyboard when the user goes to it, but not by showing up. It
- * gets it by asking only while its own program is active or has no other
- * window on the screen, as a launcher. Until the user goes to it, it is the
- * last in server.views, so it is also the last to get the focus of a window
- * closed and the last in the window switcher.
+ * It gets the keyboard when the user clicks it. The compositor doesn't give
+ * it the keyboard by itself: not when it shows up, not when another window
+ * closes, not in the window switcher. It gets it by asking only while its own
+ * program is active or has no other window on the screen, as a launcher.
  * Told by _NET_WM_WINDOW_TYPE, as mutter tells which windows get no focus when
  * they open. A dialog and a modal window are not passive, whatever else their
  * types say. _KDE_NET_WM_WINDOW_TYPE_OVERRIDE says nothing here: Qt programs
@@ -644,8 +643,8 @@ void view_move_to_output(struct view *view, struct output *output);
 
 void view_move_to_front(struct view *view);
 /*
- * Show a passive popup above the other views, on the workspace of its parent
- * or else on the current one, as the least recently used view
+ * Show a passive popup above the other views, without its parent and without
+ * the focus, on the workspace of its parent or else on the current one
  */
 void view_show_passive(struct view *view);
 void view_move_to_back(struct view *view);

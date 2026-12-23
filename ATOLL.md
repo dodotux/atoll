@@ -61,8 +61,8 @@ last four monitors.
   labwc they keep it until the lock screen appears.
 - A lock screen that goes away with its first frame doesn't crash the compositor.
 - A small window that an X11 program shows by itself, such as the note of a new
-  message in a call, doesn't take the keyboard from the window you work in, and it
-  comes last in the window switcher. Click it to type there. These are windows of
+  message in a call, doesn't take the keyboard from the window you work in, and the
+  window switcher leaves it out. Click it to type there. These are windows of
   the types utility, toolbar, tooltip and notification.
 
 ## What you need

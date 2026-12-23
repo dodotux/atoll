@@ -202,7 +202,9 @@ desktop_topmost_focusable_view(void)
 	struct view *view;
 	for_each_view(view, &server.views,
 			LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
-		if (!view->minimized) {
+		/* A passive popup keeps the keyboard, but isn't given it */
+		if (!view->minimized && (!view_is_passive_popup(view)
+				|| view == server.active_view)) {
 			return view;
 		}
 	}
@@ -233,7 +235,8 @@ desktop_focus_output(struct output *output)
 	}
 	struct view *view;
 	for_each_view(view, &server.views, LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
-		if ((view->outputs & output->id_bit) && !view->minimized) {
+		if ((view->outputs & output->id_bit) && !view->minimized
+				&& !view_is_passive_popup(view)) {
 			desktop_focus_view(view, /*raise*/ false);
 			wlr_cursor_warp(server.seat.cursor, NULL,
 				view->current.x + view->current.width / 2,

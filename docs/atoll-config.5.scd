@@ -515,7 +515,7 @@ the types utility, toolbar, tooltip and notification, don't, unless focus follow
 the mouse and they open under it: a program shows them by itself, for example for a
 new message. Click one to type there. While you work in another program, such a
 window can't ask for the keyboard either, unless its program has no other window on
-the screen. The window switcher lists it last until you have gone to it.
+the screen. The window switcher leaves it out.
 Dialogs and modal windows get the keyboard as usual.
 
 *<focus><followMouse>* [yes|no]

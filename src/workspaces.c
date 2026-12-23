@@ -980,7 +980,8 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 			if (per_output()) {
 				for_each_view(view, &server.views,
 						LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
-					if (view->workspace == target && !view->minimized) {
+					if (view->workspace == target && !view->minimized
+							&& !view_is_passive_popup(view)) {
 						topmost = view;
 						break;
 					}

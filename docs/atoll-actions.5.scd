@@ -290,8 +290,7 @@ Actions are used in menus and keyboard/mouse bindings.
 *<action name="FocusOutput" output="HDMI-A-1" direction="value" wrap="no" />*
 	Give focus to topmost window on other output and warp the cursor
 	to the center of the window. Popups that X11 programs show by
-	themselves (see FOCUS in atoll-config(5)) come after the other
-	windows.
+	themselves (see FOCUS in atoll-config(5)) are passed over.
 
 	If *output* is specified, the focus is given to the specified output and
 	*direction* is ignored. If *output* is omitted, *direction* may be one

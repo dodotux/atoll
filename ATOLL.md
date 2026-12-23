@@ -60,6 +60,10 @@ last four monitors.
 - A session lock takes the keyboard from a launcher or an open menu at once. In
   labwc they keep it until the lock screen appears.
 - A lock screen that goes away with its first frame doesn't crash the compositor.
+- A small window that an X11 program shows by itself, such as the note of a new
+  message in a call, doesn't take the keyboard from the window you work in. Click it
+  to type there. These are windows of the types utility, toolbar, tooltip and
+  notification.
 
 ## What you need
 

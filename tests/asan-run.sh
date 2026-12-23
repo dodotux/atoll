@@ -16,7 +16,7 @@
 # but those tests/lsan.supp names. The same environment as tests/test.sh, which explains the software
 # cursor.
 #
-# Then the tests of the installed program, workspaces.sh, outputs.sh, keyboard.sh and pipemenu.sh, on the
+# Then the tests of the installed program, workspaces.sh, outputs.sh, keyboard.sh, pipemenu.sh and popups.sh, on the
 # sanitized one, all at once. Each looks at the exit status of the compositor in every run, and a report of
 # the sanitizers, a leak too, makes that a failure.
 #
@@ -124,7 +124,7 @@ ln -s "$(cd "$build" && pwd)/atoll" "$run/bin/atoll"
 export PATH="$run/bin:$PATH"
 # They start the compositor through stdbuf, whose preloaded library comes ahead of the sanitizer's.
 export ASAN_OPTIONS="$ASAN_OPTIONS:verify_asan_link_order=0"
-tests="workspaces outputs keyboard pipemenu"
+tests="workspaces outputs keyboard pipemenu popups"
 for t in $tests; do
 	mkdir -m 700 "$run/xdg-$t"
 	{ XDG_RUNTIME_DIR="$run/xdg-$t" sh "$here/$t.sh" > "$run/$t.log" 2>&1 && : > "$run/$t.passed"; } &

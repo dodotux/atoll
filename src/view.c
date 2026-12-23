@@ -136,6 +136,15 @@ view_contains_window_type(struct view *view, enum lab_window_type window_type)
 }
 
 bool
+view_is_passive_popup(struct view *view)
+{
+	return view_contains_window_type(view, LAB_WINDOW_TYPE_UTILITY)
+		|| view_contains_window_type(view, LAB_WINDOW_TYPE_TOOLBAR)
+		|| view_contains_window_type(view, LAB_WINDOW_TYPE_TOOLTIP)
+		|| view_contains_window_type(view, LAB_WINDOW_TYPE_NOTIFICATION);
+}
+
+bool
 view_matches_query(struct view *view, struct view_query *query)
 {
 	if (!query_str_match(query->identifier, view->app_id)) {
@@ -2435,6 +2444,15 @@ view_move_to_front(struct view *view)
 		xwayland_flush();
 	}
 #endif
+	cursor_update_focus();
+	desktop_update_top_layer_visibility();
+}
+
+void
+view_raise_alone(struct view *view)
+{
+	assert(view);
+	move_to_front(view);
 	cursor_update_focus();
 	desktop_update_top_layer_visibility();
 }

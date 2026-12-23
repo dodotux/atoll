@@ -524,6 +524,13 @@ handle_request_activate(struct wl_listener *listener, void *data)
 		return;
 	}
 
+	struct view *active = server.active_view;
+	if (view_is_passive_popup(view) && (!active
+			|| active->impl->get_pid(active) != view->impl->get_pid(view))) {
+		wlr_log(WLR_INFO, "Ignoring focus request of a popup, its program is not active");
+		return;
+	}
+
 	desktop_focus_view(view, /*raise*/ true);
 }
 

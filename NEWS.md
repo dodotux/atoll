@@ -1,5 +1,11 @@
 # News
 
+## 0.2.0 (not released yet)
+
+- A popup that an X11 program shows by itself, such as the note of a new message in
+  a Zoom call, no longer takes the keyboard from the window you work in. It doesn't
+  bring its program to the front or take you to another workspace either.
+
 ## 0.1.0 - 2026-12-22
 
 The first release of Atoll.

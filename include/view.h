@@ -488,6 +488,19 @@ struct wlr_box view_get_region_snap_box(struct view *view, struct region *region
  */
 bool view_is_focusable(struct view *view);
 
+/**
+ * view_is_passive_popup() - Whether a view is a small window an X11 program
+ * shows by itself, such as the note of a new message in a call
+ * @view: view to be checked
+ *
+ * It takes the keyboard when the user clicks it, but not by showing up, by
+ * being the topmost view or by a request while another program is active.
+ * Told by _NET_WM_WINDOW_TYPE, as mutter does. The type
+ * _KDE_NET_WM_WINDOW_TYPE_OVERRIDE says nothing here: Qt programs have it on
+ * main windows too.
+ */
+bool view_is_passive_popup(struct view *view);
+
 /*
  * For use by desktop_focus_view() only - please do not call directly.
  * See the description of VIEW_WANTS_FOCUS_OFFER for more information.
@@ -626,6 +639,8 @@ void view_snap_to_region(struct view *view, struct region *region);
 void view_move_to_output(struct view *view, struct output *output);
 
 void view_move_to_front(struct view *view);
+/* Raise the view without its parent and siblings */
+void view_raise_alone(struct view *view);
 void view_move_to_back(struct view *view);
 
 bool view_is_modal_dialog(struct view *view);

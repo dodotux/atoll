@@ -14,7 +14,7 @@ view_impl_map(struct view *view)
 	/* Leave minimized, if minimized before map */
 	if (!view->minimized) {
 		if (view_is_passive_popup(view)) {
-			view_raise_alone(view);
+			view_show_passive(view);
 		} else {
 			desktop_focus_view(view, /* raise */ true);
 		}

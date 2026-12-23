@@ -13,19 +13,26 @@
 #               _KDE_NET_WM_WINDOW_TYPE_OVERRIDE, which Qt gives every window without a frame. The note is
 #               shown above the other windows, "work" keeps the keyboard and stays above the meeting, and
 #               FocusOutput goes to the window under the note. A click gives the note the keyboard, and a
-#               launcher that opens and closes gives it back to the note. The meeting chosen while the note
-#               is on top is raised right under it.
-#   asks        the note asks to be activated: refused while another program is active, also with the meeting
-#               minimized; granted while its own program is; the same when it asks before it is on the
-#               screen. The launcher gets the keyboard when it asks, not when it opens.
+#               launcher that opens and closes gives it back to the note, or leaves the note above when it
+#               did not have it. The meeting chosen while the note is on top is raised right under it.
+#   asks        the note asks to be activated: refused while another program is active, granted while its own
+#               program is.
+#   early       the same when it asks before it is on the screen, but nothing for a show that was called off,
+#               nor for a note that is minimized.
+#   launcher    refused with the meeting minimized, and to the launcher while the meeting is there. With no
+#               other window of its program the launcher gets the keyboard when it asks, not when it opens.
 #   types       the types TOOLBAR, TOOLTIP and NOTIFICATION are as the note's. A dialog, a window that is a
 #               dialog too ("mixed") and a modal one get the keyboard when they open.
 #   windows     the window switcher goes between the windows you work in and leaves the note for last,
 #               and NextWindowImmediate goes to the note only when no other window is left. "work"
-#               closes while the note is there: the keyboard goes to the next window, not to the note.
+#               closes while the note is there: the keyboard goes to the next window, and to the note only
+#               after the last one.
 #   workspaces  you come to a workspace where the note is on top: the keyboard goes to the window under it.
-#               The note shows on a workspace you are not on, and asks: you stay on yours.
-#   per-output  the first of these with workspaces per output, which look for that window their own way.
+#               The note shows on a workspace you are not on, and asks: you stay on yours. It goes where the
+#               meeting went, and the launcher, which has no parent, shows where you are.
+#   per-output  two outputs with workspaces of their own, which look for the window to focus their own way:
+#               the first of these again; a note ("far") on another output than the meeting stays there;
+#               FocusOutput goes to it and leaves a minimized window alone.
 # atoll exits cleanly in each.
 # Exit status 0 when every check passes.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -50,10 +57,15 @@ until_ok() {
 # were not shown: they are there all the same
 stack() {
 	n=$(wc -c < "$RUN/log"); wtype -M alt -k F12 -m alt; sleep 0.8
-	tail -c +$((n + 1)) "$RUN/log" | sed -n 's/.*+-- view (\([a-z]*\)).*/\1/p' | grep -v -e dialog -e launcher -e mixed -e modal | tr '\n' ' ' | sed 's/ $//'
+	tail -c +$((n + 1)) "$RUN/log" | sed -n 's/.*+-- view (\([a-z]*\)).*/\1/p' | grep -v -e dialog -e far -e launcher -e mixed -e modal | tr '\n' ' ' | sed 's/ $//'
+}
+# place NAME: the workspace the window is on
+place() {
+	n=$(wc -c < "$RUN/log"); wtype -M alt -k F12 -m alt; sleep 0.8
+	tail -c +$((n + 1)) "$RUN/log" | python3 -I "$HERE/scene-views.py" | tr ' ' '\n' | sed -n "s/^$1=//p"
 }
 ws() { python3 -I "$HERE/workspaces.py" | sed 's/.*: //'; }
-sizes() { for w in dialog launcher meeting mixed modal note other work; do echo "$w $(cat "$RUN/$w.keys" 2>/dev/null | wc -c)"; done; }
+sizes() { for w in dialog far launcher meeting mixed modal note other work; do echo "$w $(cat "$RUN/$w.keys" 2>/dev/null | wc -c)"; done; }
 # type a key and print the windows that got it (sizes is sorted, as comm wants it). The pause lets the
 # program take the keymap of wtype's keyboard: without it the key may be lost.
 gets() {
@@ -64,13 +76,29 @@ gets() {
 # is the window of the X11 program shown, and not minimized?
 shown() { wlrctl toplevel find "app_id:$1" state:unminimized; }
 hidden() { ! shown "$1"; }
-# a command to the X11 program, and the time for atoll to act on it. A window is waited for until it is there,
-# or the checks after it would pass without one.
-x() {
+minimized() { wlrctl toplevel find "app_id:$1" state:minimized; }
+minimize() { wlrctl toplevel minimize "app_id:$1"; until_ok minimized "$1"; sleep 0.3; }
+# a command to the X11 program, done when the X server has carried it out
+send() {
 	n=$(wc -l < "$RUN/x.done")
 	echo "$*" > "$RUN/x.ctl"
 	until_ok eval "[ \$(wc -l < '$RUN/x.done') -gt $n ]"
-	case $1 in show*) until_ok shown "$2" ;; hide) until_ok hidden "$2" ;; esac
+}
+# the same, and the time for atoll to act on it. A window is waited for until it is there, or the checks after
+# it would pass without one. wlroots (0.20.2) loses one now and then on a busy machine: Xwayland has sent its
+# first frame before wlroots knows which X11 window the surface is, and nothing asks for another. Such a window
+# is shown again, and the output says so.
+x() {
+	send "$@"
+	case $1$3 in
+		show | showask)
+			i=0
+			until shown "$2" || [ $i -ge 30 ]; do sleep 0.1; i=$((i + 1)); done
+			shown "$2" || { echo "(wlroots lost $2, showing it again)"; send hide "$2"; send "$@"; until_ok shown "$2"; }
+			;;
+		hide) until_ok hidden "$2" ;;
+		flashask) sleep 0.5; until_ok hidden "$2" ;;
+	esac
 	sleep 0.5
 }
 term() {
@@ -80,13 +108,14 @@ term() {
 }
 focus() { wlrctl toplevel focus "app_id:$1"; sleep 0.4; }
 
+[ "$MODE" != per-output ] || wlr-randr --output HEADLESS-1 --pos 0,0 --output HEADLESS-2 --pos 1280,0
 mkfifo "$RUN/x.ctl"; : > "$RUN/x.done"
-term other
+term other; other=$last_term
 term work; work=$last_term
 python3 -I "$HERE/x-window.py" meeting:_KDE_NET_WM_WINDOW_TYPE_OVERRIDE,NORMAL:60,200,700,450 \
 	note:UTILITY,_KDE_NET_WM_WINDOW_TYPE_OVERRIDE,NORMAL:420,480,300,117:meeting \
 	dialog:DIALOG:800,60,300,200:meeting mixed:DIALOG,UTILITY:800,60,300,200:meeting \
-	modal:MODAL,UTILITY:800,60,300,200:meeting launcher:UTILITY,NORMAL:900,300,300,60 2> "$RUN/x.err" &
+	modal:MODAL,UTILITY:800,60,300,200:meeting far:UTILITY,NORMAL:1500,480,300,117:meeting launcher:UTILITY,NORMAL:900,300,300,60 2> "$RUN/x.err" &
 until_ok grep -q ready "$RUN/x.done"
 x show meeting
 if [ "$MODE" = shown ]; then
@@ -108,6 +137,12 @@ if [ "$MODE" = shown ]; then
 	check "a launcher closed: the note you typed in has the keyboard back" "note" "$(gets)"
 	focus meeting
 	check "its own program has the keyboard back" "meeting" "$(gets)"
+	x hide note; focus work
+	x show note
+	fuzzel --dmenu < /dev/null > /dev/null 2>&1 & launcher=$!
+	sleep 1; key -k Escape; wait $launcher
+	check "a launcher closed: the note stays above the window you work in" "other meeting work note" "$(stack)"
+	focus meeting
 	check "the meeting chosen with the note on top is raised under it" "other work meeting note" "$(stack)"
 fi
 if [ "$MODE" = asks ]; then
@@ -117,17 +152,35 @@ if [ "$MODE" = asks ]; then
 	focus meeting
 	x ask note
 	check "a note asking within its own program gets the keyboard" "note" "$(gets)"
-	x hide note; focus meeting
+fi
+if [ "$MODE" = early ]; then
+	focus meeting
 	x showask note
 	check "a note asking there before it is on the screen gets the keyboard" "note" "$(gets)"
 	x hide note; focus work
 	x showask note
 	check "a note asking before it is on the screen does not get the keyboard from another program" "work" "$(gets)"
-	x hide note # atoll minimizes a note with its meeting, and it stays so
-	wlrctl toplevel minimize app_id:meeting; sleep 0.4; focus work
+	x hide note; focus meeting
+	x ask note
+	x show note
+	check "a note that asked while it was hidden leaves the keyboard alone" "meeting" "$(gets)"
+	x hide note
+	x flashask note
+	x show note
+	check "a note that asked and was gone before it was shown leaves the keyboard alone" "meeting" "$(gets)"
+	minimize meeting; until_ok minimized note # atoll minimizes it with the meeting
+	x hide note; x show dialog
+	x showask note minimized; x ask note
+	check "a note minimized with the meeting asks: the window of its program keeps the keyboard" "dialog" "$(gets)"
+fi
+if [ "$MODE" = launcher ]; then
+	minimize meeting; focus work
 	x show note; x ask note
 	check "a note of a minimized program asking does not get the keyboard" "work" "$(gets)"
 	x hide note
+	x show launcher; x ask launcher
+	check "a popup of no window asking while its program has one on the screen does not get the keyboard" "work" "$(gets)"
+	x hide launcher; x hide meeting
 	x show launcher
 	check "a launcher window that does not ask leaves the keyboard alone" "work" "$(gets)"
 	x ask launcher
@@ -158,6 +211,10 @@ if [ "$MODE" = windows ]; then
 	x hide note; x show note
 	key -M alt -k F4 -m alt; key -M alt -k F4 -m alt
 	check "NextWindowImmediate passes the note" "meeting" "$(gets)"
+	x hide note; focus work
+	x show note
+	focus meeting; key -M alt -k Tab -m alt; key -M alt -k Tab -m alt # to work and back
+	check "the window switcher passes the note after its program was chosen" "meeting" "$(gets)"
 	x hide note; focus other; focus work
 	x show note
 	kill "$work"; sleep 0.8
@@ -165,6 +222,9 @@ if [ "$MODE" = windows ]; then
 	x hide meeting
 	key -M alt -k F4 -m alt
 	check "NextWindowImmediate goes to the note when nothing else is left" "note" "$(gets)"
+	focus other
+	kill "$other"; sleep 0.8
+	check "the last window closed: the keyboard goes to the note" "note" "$(gets)"
 fi
 if [ "$MODE" = workspaces ]; then
 	focus work
@@ -180,20 +240,36 @@ if [ "$MODE" = workspaces ]; then
 	check "a note on another workspace: you stay on yours" "1 *2" "$(ws)"
 	x ask note
 	check "a note asking there, with no window active: you stay on yours" "1 *2" "$(ws)"
+	x show launcher
+	check "a popup of no window shows on your workspace" "2" "$(place launcher)"
+	x hide launcher; x hide note
+	key -M alt -k F1 -m alt; focus meeting
+	key -M alt -k F5 -m alt; key -M alt -k F1 -m alt
+	x show note
+	check "a note shows on the workspace its program was moved to" "2" "$(place note)"
+	x hide note; x hide meeting
+	x show note
+	check "a note of a hidden window shows on your workspace" "1" "$(place note)"
 fi
 if [ "$MODE" = per-output ]; then
 	focus work
 	x show note
 	key -M alt -k F2 -m alt; key -M alt -k F1 -m alt
 	check "a workspace of one output with a note on top: the keyboard goes to the window under it" "work" "$(gets)"
+	focus other; key -M alt -k F6 -m alt
+	minimize other; focus work
+	x show far
+	check "a note on another output than its program stays on that output" "HEADLESS-2/1" "$(place far)"
+	key -M alt -k F7 -m alt
+	check "FocusOutput with a minimized window there: the keyboard goes to the note" "far" "$(gets)"
 fi
 echo DONE
 atoll --exit
 EOF
 
 result=0
-for MODE in shown asks types windows workspaces per-output; do
-	per_output=no; [ "$MODE" != per-output ] || per_output=yes
+for MODE in shown asks early launcher types windows workspaces per-output; do
+	per_output=no outputs=1; [ "$MODE" != per-output ] || { per_output=yes; outputs=2; }
 	rm -f "$run/out" "$run/x.ctl" "$run/"*.keys
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
@@ -205,6 +281,9 @@ for MODE in shown asks types windows workspaces per-output; do
     <keybind key="A-F3"><action name="FocusOutput" output="HEADLESS-1"/></keybind>
     <keybind key="A-F4"><action name="NextWindowImmediate"/></keybind>
     <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="A-F5"><action name="SendToDesktop" to="2"/></keybind>
+    <keybind key="A-F6"><action name="MoveToOutput" output="HEADLESS-2"/></keybind>
+    <keybind key="A-F7"><action name="FocusOutput" output="HEADLESS-2"/></keybind>
     <keybind key="A-F12"><action name="Debug"/></keybind>
   </keyboard>
   <windowRules>
@@ -214,7 +293,7 @@ for MODE in shown asks types windows workspaces per-output; do
 </atoll_config>
 EOF
 	rc=0
-	MODE=$MODE timeout 90 stdbuf -o0 atoll -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
+	MODE=$MODE WLR_HEADLESS_OUTPUTS=$outputs timeout 90 stdbuf -o0 atoll -C "$run/config" -s "sh $run/scenario.sh" > "$run/log" 2>&1 || rc=$?
 	[ "$rc" != 124 ] || echo "popup test: no end within 90 s"
 	echo "--- popups, $MODE"
 	cat "$run/out"

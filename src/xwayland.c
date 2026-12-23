@@ -426,6 +426,7 @@ handle_destroy(struct wl_listener *listener, void *data)
 	wl_list_remove(&xwayland_view->associate.link);
 	wl_list_remove(&xwayland_view->dissociate.link);
 	wl_list_remove(&xwayland_view->request_above.link);
+	wl_list_remove(&xwayland_view->map_request.link);
 	wl_list_remove(&xwayland_view->request_activate.link);
 	wl_list_remove(&xwayland_view->request_close.link);
 	wl_list_remove(&xwayland_view->request_configure.link);
@@ -513,18 +514,42 @@ handle_request_above(struct wl_listener *listener, void *data)
 }
 
 /*
- * A passive popup may not take the focus from another program, unless it is
- * a window of its own (e.g. of a launcher) and not one of a window shown.
+ * A passive popup may take the focus from another program only when it is
+ * all its program has on the screen, e.g. the window of a launcher. Within
+ * its own program it may, but one minimized with its main window may not
+ * bring that window back.
  */
 static bool
 may_activate(struct view *view)
 {
-	struct view *active = server.active_view;
-	struct view *parent = view->impl->get_parent(view);
+	if (!view_is_passive_popup(view)) {
+		return true;
+	}
 
-	return !view_is_passive_popup(view) || !parent || !parent->mapped
-		|| (active && active->impl->get_pid(active)
-			== view->impl->get_pid(view));
+	pid_t pid = view->impl->get_pid(view);
+	struct view *active = server.active_view;
+	if (active && active->impl->get_pid(active) == pid) {
+		return !view->minimized;
+	}
+
+	struct view *other;
+	wl_list_for_each(other, &server.views, link) {
+		if (other->mapped && !view_is_passive_popup(other)
+				&& other->impl->get_pid(other) == pid) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void
+handle_map_request(struct wl_listener *listener, void *data)
+{
+	struct xwayland_view *xwayland_view =
+		wl_container_of(listener, xwayland_view, map_request);
+
+	/* Asked while it was hidden, or for a show that was called off */
+	xwayland_view->activate_before_map = false;
 }
 
 static void
@@ -1065,6 +1090,7 @@ xwayland_view_create(struct wlr_xwayland_surface *xsurface, bool mapped)
 	CONNECT_SIGNAL(xsurface, xwayland_view, associate);
 	CONNECT_SIGNAL(xsurface, xwayland_view, dissociate);
 	CONNECT_SIGNAL(xsurface, xwayland_view, request_above);
+	CONNECT_SIGNAL(xsurface, xwayland_view, map_request);
 	CONNECT_SIGNAL(xsurface, xwayland_view, request_activate);
 	CONNECT_SIGNAL(xsurface, xwayland_view, request_close);
 	CONNECT_SIGNAL(xsurface, xwayland_view, request_configure);

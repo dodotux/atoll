@@ -11,6 +11,7 @@
 #   show NAME       map the window
 #   showask NAME    map it and ask for its activation as soon as the X server has mapped it, as Qt does for
 #                   show() followed by activateWindow()
+#   flashask NAME   the same, and unmap it right after, before it can be drawn
 #   hide NAME       unmap it, as XWithdrawWindow does
 #   type NAME TYPE[,TYPE...]
 #                   change the types, for the next show
@@ -23,7 +24,8 @@ import select
 import sys
 
 KEY_PRESS, MAP_NOTIFY, CLIENT_MESSAGE = 2, 19, 33
-KEY_PRESS_MASK, STRUCTURE_MASK, SUBSTRUCTURE_MASKS = 1 << 0, 1 << 17, (1 << 19) | (1 << 20)
+KEY_PRESS_MASK, STRUCTURE_MASK = 1 << 0, 1 << 17
+SUBSTRUCTURE_MASKS = (1 << 19) | (1 << 20)
 XA_ATOM = 4
 
 x11 = ctypes.CDLL("libX11.so.6")
@@ -136,7 +138,7 @@ for spec in sys.argv[1:]:
     append(name + ".keys", "")
 
 
-asking = set()  # windows to ask for once they are mapped
+asking = {}  # what to do with a window once it is mapped: showask or flashask
 
 
 def ask(window):
@@ -150,9 +152,9 @@ def ask(window):
 
 def command(verb, name, *types):
     window = windows[name]
-    if verb in ("show", "showask"):
-        if verb == "showask":
-            asking.add(window)
+    if verb in ("show", "showask", "flashask"):
+        if verb != "show":
+            asking[window] = verb
         # A window manager clears the state of a window that is not shown, so it is set for every show
         if window in modal:
             set_atoms(window, "_NET_WM_STATE", ["_NET_WM_STATE_MODAL"])
@@ -179,8 +181,9 @@ while True:
         if event.any.type == KEY_PRESS:
             append(names[event.any.window] + ".keys", "k")
         elif event.any.type == MAP_NOTIFY and event.any.window in asking:
-            asking.remove(event.any.window)
             ask(event.any.window)
+            if asking.pop(event.any.window) == "flashask":
+                x11.XWithdrawWindow(display, event.any.window, 0)
     if control in select.select([x11.XConnectionNumber(display), control], [], [])[0]:
         *lines, left = (left + os.read(control, 4096)).split(b"\n")
         for line in lines:

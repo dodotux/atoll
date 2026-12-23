@@ -2395,6 +2395,28 @@ move_to_front(struct view *view)
 	wlr_scene_node_raise_to_top(&view->scene_tree->node);
 }
 
+/*
+ * Raise a passive popup on the screen only. In server.views, the order in
+ * which the windows were used, it goes last until the user goes to it.
+ */
+static void
+raise_unused(struct view *view)
+{
+	wl_list_remove(&view->link);
+	wl_list_append(&server.views, &view->link);
+	wlr_scene_node_raise_to_top(&view->scene_tree->node);
+}
+
+static void
+raise_with_root(struct view *view)
+{
+	if (view_is_passive_popup(view)) {
+		raise_unused(view);
+	} else {
+		move_to_front(view);
+	}
+}
+
 static void
 move_to_back(struct view *view)
 {
@@ -2418,12 +2440,10 @@ view_move_to_front(struct view *view)
 	/*
 	 * Check whether the view is already in front, or is the root
 	 * parent of the view in front (in which case we don't want to
-	 * raise it in front of its sub-view). A passive popup is raised
-	 * without its root, which may then be further down.
+	 * raise it in front of its sub-view).
 	 */
 	struct view *front = wl_container_of(server.views.next, front, link);
-	if (view == front || (view == view_get_root(front)
-			&& !view_is_passive_popup(front))) {
+	if (view == front || view == view_get_root(front)) {
 		return;
 	}
 
@@ -2431,7 +2451,7 @@ view_move_to_front(struct view *view)
 	assert(root);
 
 	move_to_front(root);
-	for_each_subview(root, move_to_front);
+	for_each_subview(root, raise_with_root);
 	/* make sure view is in front of other sub-views */
 	if (view != root) {
 		move_to_front(view);
@@ -2455,10 +2475,21 @@ view_move_to_front(struct view *view)
 }
 
 void
-view_raise_alone(struct view *view)
+view_show_passive(struct view *view)
 {
 	assert(view);
-	move_to_front(view);
+
+	/*
+	 * An xwayland view keeps the workspace it was created on, while its
+	 * program may have moved. Nobody would see it there.
+	 */
+	struct workspace_group *group = view->workspace->group;
+	struct view *parent = view->impl->get_parent(view);
+	bool follow = parent && parent->mapped
+		&& parent->workspace->group == group;
+	view_move_to_workspace(view, follow ? parent->workspace : group->current);
+
+	raise_unused(view);
 	cursor_update_focus();
 	desktop_update_top_layer_visibility();
 }

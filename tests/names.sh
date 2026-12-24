@@ -241,7 +241,7 @@ for p in atoll atoll-nag; do
 	check "the strings of $p name labwc only where they may" "" \
 		"$(strings -d "$(command -v $p)" | grep -iE 'labwc|labnag|lab-sens' |
 			grep -vxF -e '%s/%s/%s/labwc/%s' -e .labwc_config -e "labwc $base${short:+, $short}" \
-				-e build_theme_path_labwc -e ../../src/clients/labnag.c -e ../../../src/clients/labnag.c)"
+				-e build_theme_path_labwc -e ../clients/labnag.c -e ../../src/clients/labnag.c -e ../../../src/clients/labnag.c)"
 done
 
 echo "--- names, installed files"

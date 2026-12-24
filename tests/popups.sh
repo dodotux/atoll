@@ -32,7 +32,8 @@
 #               where you are.
 #   per-output  two outputs with workspaces of their own, which look for the window to focus their own way:
 #               the first of these again; a note ("far") on another output than the meeting stays there;
-#               FocusOutput leaves it and a minimized window alone.
+#               FocusOutput leaves it and a minimized window alone. A note you type in keeps the keyboard when
+#               you send it to another workspace.
 # atoll exits cleanly in each.
 # Exit status 0 when every check passes.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -282,6 +283,11 @@ if [ "$MODE" = per-output ]; then
 	key -M alt -k F7 -m alt
 	check "FocusOutput with a note and a minimized window there: both are left alone" "work minimized" \
 		"$(gets) $(minimized other && echo minimized)"
+	# a window that could take the keyboard is there already: the meeting
+	focus meeting; key -M alt -k F5 -m alt
+	focus work; focus note
+	key -M alt -k F5 -m alt
+	check "a note you type in, sent to another workspace, keeps the keyboard" "1 *2 note" "$(ws | head -n 1) $(gets)"
 fi
 echo DONE
 atoll --exit

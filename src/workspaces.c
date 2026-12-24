@@ -980,8 +980,10 @@ workspaces_switch_to(struct workspace *target, bool update_focus)
 			if (per_output()) {
 				for_each_view(view, &server.views,
 						LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
+					/* A passive popup keeps the keyboard, but isn't given it */
 					if (view->workspace == target && !view->minimized
-							&& !view_is_passive_popup(view)) {
+							&& (!view_is_passive_popup(view)
+								|| view == active_view)) {
 						topmost = view;
 						break;
 					}

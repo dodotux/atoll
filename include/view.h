@@ -495,8 +495,9 @@ bool view_is_focusable(struct view *view);
  *
  * It gets the keyboard when the user clicks it. The compositor doesn't give
  * it the keyboard by itself: not when it shows up, not when another window
- * closes, not in the window switcher. It gets it by asking only while its own
- * program is active or has no other window on the screen, as a launcher.
+ * closes, not in the window switcher unless a window rule puts it there
+ * (skipWindowSwitcher="no"). It gets it by asking only while its own program
+ * is active or has no other window on the screen, as a launcher.
  * Told by _NET_WM_WINDOW_TYPE, as mutter tells which windows get no focus when
  * they open. A dialog and a modal window are not passive, whatever else their
  * types say. _KDE_NET_WM_WINDOW_TYPE_OVERRIDE says nothing here: Qt programs

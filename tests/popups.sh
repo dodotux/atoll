@@ -246,8 +246,7 @@ if [ "$MODE" = desktop ]; then
 	RUN="$RUN/two" python3 -I "$HERE/x-window.py" "helper:UTILITY,NORMAL:800,60,300,100:$(cat "$RUN/meeting.id")" 2>> "$RUN/x.err" &
 	until_ok grep -q ready "$RUN/two/x.done"
 	ln -s two/helper.keys "$RUN/helper.keys"
-	echo "show helper" > "$RUN/two/x.ctl"; until_ok shown helper; sleep 0.3
-	echo "ask helper" > "$RUN/two/x.ctl"; sleep 0.5
+	(RUN="$RUN/two"; x show helper; x ask helper)
 	check "a note of a helper process asking does not get the keyboard" "work" "$(gets)"
 fi
 if [ "$MODE" = workspaces ]; then

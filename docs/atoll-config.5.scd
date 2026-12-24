@@ -515,7 +515,8 @@ the types utility, toolbar, tooltip and notification, don't, unless focus follow
 the mouse and they open under it: a program shows them by itself, for example for a
 new message. Click one to type there. While you work in another program, such a
 window can't ask for the keyboard either, unless its program has no other window on
-the screen. The window switcher leaves it out.
+the screen. The window switcher leaves it out, unless a window rule sets
+*skipWindowSwitcher* to *no* for it.
 Dialogs and modal windows get the keyboard as usual.
 
 *<focus><followMouse>* [yes|no]
@@ -1573,7 +1574,8 @@ situation.
 
 *<windowRules><windowRule skipWindowSwitcher="">* [yes|no|default]
 	*skipWindowSwitcher* removes window from the Window Switcher (alt-tab
-	on-screen-display).
+	on-screen-display). The switcher leaves out small windows of X11
+	programs by itself (see FOCUS); *no* puts them back.
 
 *<windowRules><windowRule ignoreFocusRequest="">* [yes|no|default]
 	*ignoreFocusRequest* prevents window to activate itself.

@@ -310,8 +310,11 @@ view_matches_criteria(struct view *view, enum lab_view_criteria criteria)
 		}
 	}
 	if (criteria & LAB_VIEW_CRITERIA_NO_SKIP_WINDOW_SWITCHER) {
-		if (window_rules_get_property(view, "skipWindowSwitcher") == LAB_PROP_TRUE
-				|| view_is_passive_popup(view)) {
+		/* A passive popup is left out unless a rule wants it there */
+		enum property skip =
+			window_rules_get_property(view, "skipWindowSwitcher");
+		if (skip == LAB_PROP_TRUE || (skip != LAB_PROP_FALSE
+				&& view_is_passive_popup(view))) {
 			return false;
 		}
 	}

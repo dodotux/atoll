@@ -23,7 +23,8 @@
 #   types       the types TOOLBAR, TOOLTIP and NOTIFICATION are as the note's. A dialog, a window that is a
 #               dialog too ("mixed") and a modal one get the keyboard when they open.
 #   windows     the window switcher and NextWindowImmediate go between the windows you work in and pass the
-#               note. "work" closes while the note is there: the keyboard goes to the next window.
+#               note. "work" closes while the note is there: the keyboard goes to the next window. A window
+#               rule with skipWindowSwitcher="no" puts a popup in the switcher, one with "default" does not.
 #   desktop     ShowDesktop hides the note with the other windows and shows them again. A note ("helper") that
 #               another process shows for the meeting asks to be activated: refused.
 #   workspaces  you come to a workspace where the note is on top: the keyboard goes to the window under it.
@@ -221,6 +222,13 @@ if [ "$MODE" = windows ]; then
 	x show note
 	kill "$work"; sleep 0.8
 	check "a window closed beside a note: the keyboard goes to the next window" "other" "$(gets)"
+	# the switcher goes to the window used before "other", and the rules in rc.xml are about these two
+	x hide note; x show launcher; focus launcher; focus other
+	key -M alt -k Tab -m alt
+	check "a rule puts a popup in the window switcher" "launcher" "$(gets)"
+	x hide launcher; x show far; focus far; focus other
+	key -M alt -k Tab -m alt
+	check "a rule that says default leaves a popup out of it" "meeting" "$(gets)"
 fi
 if [ "$MODE" = desktop ]; then
 	focus other; focus work; focus meeting
@@ -317,6 +325,8 @@ for MODE in shown asks early launcher types windows desktop workspaces per-outpu
   <windowRules>
     <windowRule identifier="other"><action name="MoveTo" x="40" y="60"/><action name="ResizeTo" width="400" height="300"/></windowRule>
     <windowRule identifier="work"><action name="MoveTo" x="300" y="100"/><action name="ResizeTo" width="400" height="300"/></windowRule>
+    <windowRule identifier="launcher" skipWindowSwitcher="no"/>
+    <windowRule identifier="far" skipWindowSwitcher="default"/>
   </windowRules>
 </atoll_config>
 EOF

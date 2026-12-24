@@ -24,7 +24,8 @@
 #               dialog too ("mixed") and a modal one get the keyboard when they open.
 #   windows     the window switcher and NextWindowImmediate go between the windows you work in and pass the
 #               note. "work" closes while the note is there: the keyboard goes to the next window. A window
-#               rule with skipWindowSwitcher="no" puts a popup in the switcher, one with "default" does not.
+#               rule with skipWindowSwitcher="no" puts a popup in the switcher, one with "default" does not, and one with "yes" takes any
+#               window out.
 #   desktop     ShowDesktop hides the note with the other windows and shows them again. A note ("helper") that
 #               another process shows for the meeting asks to be activated: refused.
 #   workspaces  you come to a workspace where the note is on top: the keyboard goes to the window under it.
@@ -34,7 +35,7 @@
 #   per-output  two outputs with workspaces of their own, which look for the window to focus their own way:
 #               the first of these again; a note ("far") on another output than the meeting stays there;
 #               FocusOutput leaves it and a minimized window alone. A note you type in keeps the keyboard when
-#               you send it to another workspace.
+#               you send it to another workspace; one that is only on top there does not get it.
 # atoll exits cleanly in each.
 # Exit status 0 when every check passes.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -222,13 +223,16 @@ if [ "$MODE" = windows ]; then
 	x show note
 	kill "$work"; sleep 0.8
 	check "a window closed beside a note: the keyboard goes to the next window" "other" "$(gets)"
-	# the switcher goes to the window used before "other", and the rules in rc.xml are about these two
+	# the switcher goes to the window used before "other", and the rules in rc.xml are about these three
 	x hide note; x show launcher; focus launcher; focus other
 	key -M alt -k Tab -m alt
 	check "a rule puts a popup in the window switcher" "launcher" "$(gets)"
 	x hide launcher; x show far; focus far; focus other
 	key -M alt -k Tab -m alt
 	check "a rule that says default leaves a popup out of it" "meeting" "$(gets)"
+	x hide far; x show mixed; focus mixed; focus other
+	key -M alt -k Tab -m alt
+	check "a rule leaves a window out of it" "meeting" "$(gets)"
 fi
 if [ "$MODE" = desktop ]; then
 	focus other; focus work; focus meeting
@@ -296,6 +300,12 @@ if [ "$MODE" = per-output ]; then
 	focus work; focus note
 	key -M alt -k F5 -m alt
 	check "a note you type in, sent to another workspace, keeps the keyboard" "1 *2 note" "$(ws | head -n 1) $(gets)"
+	x hide note; focus work
+	x show launcher; focus meeting
+	wlrctl pointer move -5000 -5000; wlrctl pointer move 100 30; sleep 0.3 # FocusOutput took it to the other output
+	key -M alt -k F1 -m alt
+	check "from a window to a workspace with a popup on top: the keyboard goes to the window under it" "*1 2 work" \
+		"$(ws | head -n 1) $(gets)"
 fi
 echo DONE
 atoll --exit
@@ -327,6 +337,7 @@ for MODE in shown asks early launcher types windows desktop workspaces per-outpu
     <windowRule identifier="work"><action name="MoveTo" x="300" y="100"/><action name="ResizeTo" width="400" height="300"/></windowRule>
     <windowRule identifier="launcher" skipWindowSwitcher="no"/>
     <windowRule identifier="far" skipWindowSwitcher="default"/>
+    <windowRule identifier="mixed" skipWindowSwitcher="yes"/>
   </windowRules>
 </atoll_config>
 EOF

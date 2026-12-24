@@ -1,10 +1,14 @@
 # News
 
-## 0.2.0 (not released yet)
+## 0.2.0 - 2026-12-24
 
 - A popup that an X11 program shows by itself, such as the note of a new message in
   a Zoom call, no longer takes the keyboard from the window you work in. It doesn't
   bring its program to the front or take you to another workspace either.
+- The window switcher leaves these popups out. If you want one there, set
+  `skipWindowSwitcher="no"` for it in a window rule.
+
+Atoll 0.2.0 stands on labwc 0.20.3, as 0.1.0 did.
 
 ## 0.1.0 - 2026-12-22
 

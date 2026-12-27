@@ -20,6 +20,7 @@
 #include "common/scene-helpers.h"
 #include "common/string-helpers.h"
 #include "config/rcxml.h"
+#include "cycle.h"
 #include "desktop-overview.h"
 #include "input/keyboard.h"
 #include "labwc.h"
@@ -788,6 +789,8 @@ workspaces_remove(struct workspace *workspace)
 		neighbour, link);
 
 	overlay_finish(&server.seat);
+	/* The window switcher keeps a place in the tree of the window it shows */
+	cycle_finish(/*switch_focus*/ false);
 	if (group->current == workspace) {
 		/*
 		 * The window you work in goes along and keeps the keyboard. It
@@ -890,6 +893,8 @@ void
 workspaces_output_removed(struct output *output)
 {
 	workspace_slide_cancel(output);
+	/* The window switcher keeps a place in the tree of the window it shows */
+	cycle_finish(/*switch_focus*/ false);
 	struct workspace_group *group = output->workspace_group;
 	if (!group) {
 		return;

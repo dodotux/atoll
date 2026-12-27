@@ -1,5 +1,20 @@
 # News
 
+## 0.3.0 - unreleased
+
+- `<core><startOutput>` in `rc.xml` names the monitor the pointer starts on.
+- When you remove a workspace, the window you work in keeps the keyboard and stays on
+  top. A fullscreen window stays above the panel.
+- When a monitor goes away and your window lands on a workspace that isn't shown, the
+  keyboard goes to a window you can see.
+- A program that sends a window title with broken UTF-8, for example one cut in the
+  middle of a letter, is no longer closed for it. The title is mended.
+- `atoll-nag --version` exits with 0.
+- A build without librsvg stops and says so, unless you turn SVG off with
+  `-Dsvg=disabled`.
+
+Atoll 0.3.0 stands on labwc 0.20.3, as 0.2.0 did.
+
 ## 0.2.0 - 2026-12-24
 
 - A popup that an X11 program shows by itself, such as the note of a new message in

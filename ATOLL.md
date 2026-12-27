@@ -50,9 +50,12 @@ remove (with `dynamic`), or use the arrows and Return.
 it arrives on is fitted to it, and remembers the size you gave it on each of the
 last four monitors.
 
+**Where the pointer starts.** `<core><startOutput>` names the monitor the pointer
+starts on, in its middle. Without it the pointer starts where labwc leaves it.
+
 **Keyboard layouts.** The `SetKeyboardLayout` action switches the layout, and
 `<layoutOnLock>` picks one for the lock screen. Panels use a private protocol,
-[`dodo_keyboard_layout_v1`](protocols/dodo-keyboard-layout-v1.xml).
+[`dodo_keyboard_layout_v1`](https://github.com/dodotux/atoll/blob/main/protocols/dodo-keyboard-layout-v1.xml).
 
 ## Fixes
 
@@ -64,6 +67,10 @@ last four monitors.
   message in a call, doesn't take the keyboard from the window you work in, and the
   window switcher leaves it out. Click it to type there. These are windows of
   the types utility, toolbar, tooltip and notification.
+- When a monitor goes away and takes your window to a workspace that isn't shown, the
+  keyboard goes to a window you can see.
+- A program that sends a window title with broken UTF-8 isn't closed for it. The title
+  is mended.
 
 ## What you need
 

@@ -27,7 +27,7 @@
 #     menu speaks the user's language. A window without an icon gets one when rc.xml names no icon theme.
 #   - The strings of the installed programs name labwc only where a format does (the theme directory, the
 #     root element), as the release Atoll stands on, and as names from the source in assertions.
-#   - No file of meson install has labwc's name, and the installed texts name labwc only where they mean it.
+#   - The samples include xinitrc. No file of meson install has labwc's name, and the installed texts name labwc only where they mean it.
 #     ATOLL_ROOT, given by tools/ci-build.sh, is the plain build installed into a directory of its own.
 # Not seen here: the title and the app id of the window Atoll opens in when it runs inside another
 # compositor. wlroots sends them with the first frame, and on software GLES2 there is none.
@@ -251,6 +251,7 @@ if [ -z "${ATOLL_ROOT:-}" ] || ! files | grep -q '/bin/atoll$'; then
 	echo "names: ATOLL_ROOT does not name an installed tree" >&2
 	exit 2
 fi
+check "the sample of xinitrc, which the README beside it names, is installed" 1 "$(files | grep -c '/doc/atoll/xinitrc$')"
 check "no installed file has labwc's name" "" "$(files | grep -iE 'labwc|labnag|lab-sens')"
 # What a text may say: the theme directory, the other root elements, a version or a link of labwc's, and
 # that Atoll is its fork. Programs are read above, catalogues of translations are labwc's;

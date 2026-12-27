@@ -32,6 +32,7 @@ install_data(
     'README',
     'shutdown',
     'themerc',
+    'xinitrc',
     'rc.xml',
     'rc.xml.all'
   ],

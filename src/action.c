@@ -1095,6 +1095,7 @@ warp_cursor(struct view *view, const char *to, const char *x, const char *y)
 			target_area.y + target_area.height + offset_y;
 	}
 
+	server.seat.pointer_used = true;
 	wlr_cursor_warp(server.seat.cursor, NULL, goto_x, goto_y);
 	cursor_update_focus();
 }

@@ -24,8 +24,8 @@
 #        and an open context menu, and outlives a lock surface gone with its first frame;
 #      - pipemenu.sh checks that a root pipe menu that fails gives the input back;
 #      - popups.sh checks that a popup an X11 program shows by itself leaves the keyboard alone;
-#      - focus.sh checks that the keyboard is where you expect it when a workspace or an output
-#        goes away;
+#      - focus.sh checks that the keyboard and the pointer are where you expect them when a workspace or an
+#        output goes away and at the start;
 #      - names.sh checks what the program calls itself.
 #      Without the device this part is skipped, and says so; in CI that fails the run (exit 2).
 #   Screenshots go to /test-out when the caller provides that directory.

@@ -2,7 +2,7 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# Test that the keyboard is where you expect it. Run by test.sh after popups.sh, with its environment (headless, software GLES2). Two outputs of
+# Test that the keyboard and the pointer are where you expect them. Run by test.sh after popups.sh, with its environment (headless, software GLES2). Two outputs of
 # 1280x720 side by side with dynamic workspaces of their own; foot windows write the keys they get to a file, so
 # a key typed shows which one has the keyboard. Every mode is a run of its own:
 #   remove  the workspace you work on is removed: your window keeps the keyboard and stays above the others that
@@ -14,6 +14,11 @@
 #           takes your window to a workspace that is not shown there.
 #   menu    your window goes to a workspace that is not shown while a menu is open and no window has the keyboard:
 #           the compositor lives on.
+#   start   <core><startOutput>HEADLESS-9, HEADLESS-2: the pointer starts in the middle of HEADLESS-2, the first of the
+#           two that is there. It stays in the middle when the output is moved and scaled and when it comes
+#           later, until the mouse is moved; from then on it is left alone.
+#   focusoutput, warpcursor  the same after these actions, which take the pointer elsewhere from the keyboard.
+#   nokey   without startOutput it is not put in the middle of an output, as in labwc.
 # atoll exits cleanly in each.
 # Exit status 0 when every check passes.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -138,20 +143,56 @@ if [ "$MODE" = menu ]; then
 	second off
 	key -k Escape
 fi
+# mark X Y: "here" when the pointer is at this place of the layout. Only the piece around it is looked at: what
+# grim paints where no output is would be taken for the pointer.
+mark() {
+	grim -s 1 -g "$(($1 - 40)),$(($2 - 40)) 80x80" -t ppm "$RUN/shot.ppm"
+	python3 -I "$HERE/check-shot.py" mark "$RUN/shot.ppm" 40 40
+}
+if [ "$MODE" != remove ] && [ "$MODE" != off ] && [ "$MODE" != menu ] && [ "$MODE" != title ]; then
+	swaybg -c ffffff 2>/dev/null & sleep 1
+fi
+if [ "$MODE" = start ]; then
+	check "the pointer starts in the middle of the output that is there" "here" "$(mark 1920 360)"
+	wlr-randr --output HEADLESS-2 --pos 0,0 --scale 2 --output HEADLESS-1 --pos 640,0; sleep 1
+	check "the output is moved and scaled: the pointer is in its middle" "here" "$(mark 320 180)"
+	wlr-randr --output HEADLESS-2 --off --output HEADLESS-1 --pos 0,0; sleep 1
+	wlr-randr --output HEADLESS-2 --on --scale 1 --pos 1280,0; sleep 1
+	check "the output comes later: the pointer goes to its middle" "here" "$(mark 1920 360)"
+	wlrctl pointer move -1000 -100; sleep 0.3
+	wlr-randr --output HEADLESS-2 --pos 1280,100; sleep 1
+	check "the mouse was moved: the pointer is left alone" "here" "$(mark 920 260)"
+fi
+if [ "$MODE" = focusoutput ] || [ "$MODE" = warpcursor ]; then
+	key -M alt -k "$([ "$MODE" = focusoutput ] && echo F3 || echo F4)" -m alt
+	wlr-randr --output HEADLESS-2 --pos 1280,100; sleep 1
+	case $MODE in
+		focusoutput) check "FocusOutput took the pointer to another output: it is left alone" "here" "$(mark 640 360)" ;;
+		warpcursor) check "WarpCursor took the pointer elsewhere: it is left alone" "here" "$(mark 1480 200)" ;;
+	esac
+fi
+if [ "$MODE" = nokey ]; then
+	check "no startOutput: the pointer is put in the middle of no output" "nowhere nowhere" "$(mark 640 360) $(mark 1920 360)"
+fi
 echo DONE
 atoll --exit
 EOF
 
 result=0
-for MODE in remove off menu; do
+for MODE in remove off menu start focusoutput warpcursor nokey; do
+	start=
+	case $MODE in start | focusoutput | warpcursor) start='<core><startOutput>HEADLESS-9, HEADLESS-2</startOutput></core>' ;; esac
 	rm -f "$run/out" "$run/"*.keys "$run/typed"
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
 <atoll_config>
+  $start
   <desktops perOutput="yes" dynamic="yes" prefix="" popupTime="0"/>
   <keyboard>
     <keybind key="A-F1"><action name="GoToDesktop" to="1"/></keybind>
     <keybind key="A-F2"><action name="GoToDesktop" to="2"/></keybind>
+    <keybind key="A-F3"><action name="FocusOutput" output="HEADLESS-1"/></keybind>
+    <keybind key="A-F4"><action name="WarpCursor" to="output" x="200" y="200"/></keybind>
     <keybind key="A-m"><action name="ShowMenu" menu="root-menu"/></keybind>
     <keybind key="A-a"><action name="AddDesktop"/></keybind>
     <keybind key="A-r"><action name="RemoveDesktop"/></keybind>

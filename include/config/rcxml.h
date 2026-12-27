@@ -84,6 +84,7 @@ struct rcxml {
 	enum render_bit_depth target_render_depth;
 	bool auto_enable_outputs;
 	bool reuse_output_mode;
+	char *start_output; /* names, separated by commas */
 	uint32_t allowed_interfaces;
 	bool xwayland_persistence;
 	bool primary_selection;

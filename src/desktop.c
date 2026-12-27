@@ -233,6 +233,7 @@ desktop_focus_output(struct output *output)
 			!= LAB_INPUT_STATE_PASSTHROUGH) {
 		return;
 	}
+	server.seat.pointer_used = true;
 	struct view *view;
 	for_each_view(view, &server.views, LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
 		if ((view->outputs & output->id_bit) && !view->minimized

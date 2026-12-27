@@ -842,12 +842,48 @@ unfocus_hidden_view(void)
 	desktop_focus_topmost_view();
 }
 
+/* The first output <core><startOutput> names that is there */
+static struct output *
+get_start_output(void)
+{
+	if (!rc.start_output) {
+		return NULL;
+	}
+	struct output *output = NULL;
+	gchar **names = g_strsplit(rc.start_output, ",", -1);
+	for (gchar **name = names; *name && !output; name++) {
+		output = output_from_name(g_strstrip(*name));
+	}
+	g_strfreev(names);
+	return output;
+}
+
+/*
+ * The pointer starts in the middle of that output. Outputs come one by one, and
+ * a tool like kanshi moves and scales them after the start, so it is put there
+ * again on every change until a mouse, touchpad, pen or finger is used.
+ */
+static void
+place_unused_pointer(void)
+{
+	struct output *output = server.seat.pointer_used ? NULL : get_start_output();
+	if (!output) {
+		return;
+	}
+	struct wlr_box box;
+	wlr_output_layout_get_box(server.output_layout, output->wlr_output, &box);
+	wlr_cursor_warp(server.seat.cursor, NULL,
+		box.x + box.width / 2, box.y + box.height / 2);
+	cursor_update_focus();
+}
+
 static void
 output_update_for_layout_change(void)
 {
 	output_update_all_usable_areas(/*layout_changed*/ true);
 	session_lock_update_for_layout_change();
 	unfocus_hidden_view();
+	place_unused_pointer();
 
 	/*
 	 * "Move" each wlr_output_cursor (in per-output coordinates) to

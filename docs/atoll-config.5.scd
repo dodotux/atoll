@@ -178,6 +178,7 @@ this is for compatibility with Openbox.
   <autoEnableOutputs>yes</autoEnableOutputs>
   <hdr>no</hdr>
   <reuseOutputMode>no</reuseOutputMode>
+  <startOutput></startOutput>
   <xwaylandPersistence>no</xwaylandPersistence>
   <primarySelection>yes</primarySelection>
   <promptCommand>[see details below]</promptCommand>
@@ -255,6 +256,14 @@ this is for compatibility with Openbox.
 	(also known as flicker free boot). If the existing output mode can not
 	be used with atoll the preferred mode of the monitor is used instead.
 	Default is no.
+
+*<core><startOutput>*
+	The output the pointer starts on, in its middle: a name as `wlr-randr`
+	shows it, or several separated by commas, of which the first that is
+	connected is taken. Until a pointing device is used, the pointer goes
+	there again whenever the outputs change, so it also works for an output
+	that a tool such as `kanshi` moves or that comes on late. By default the
+	pointer is not placed.
 
 *<core><xwaylandPersistence>* [yes|no]
 	Keep XWayland alive even when no clients are connected, rather than

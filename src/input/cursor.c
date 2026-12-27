@@ -398,6 +398,9 @@ cursor_set(struct seat *seat, enum lab_cursors cursor)
 void
 cursor_set_visible(struct seat *seat, bool visible)
 {
+	/* Every pointing device comes through here when it is used */
+	seat->pointer_used = true;
+
 	if (seat->cursor_visible == visible) {
 		return;
 	}

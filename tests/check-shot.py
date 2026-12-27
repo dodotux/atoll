@@ -20,6 +20,10 @@
 #       e.g. "0-414 -" (workspaces.sh follows a sliding window with it).
 #   check-shot.py luma <screen.ppm> <x> <y>
 #       Prints the brightness of one pixel, 0-255 (workspaces.sh tells a dimmed screen by it).
+#   check-shot.py mark <piece.ppm> <x> <y>
+#       On a white piece of the screen: prints "here" when the pointer is in it and its arrow, whose tip is at
+#       the top left, begins at x, y (within 10 px, the room a cursor image leaves around it), else
+#       where it begins, or "nowhere" (focus.sh).
 import sys
 
 
@@ -150,6 +154,17 @@ if __name__ == "__main__":
         xs = [x for x in range(img.width) if img.blue(x, y)]
         spans = [[x for x in xs if x < split], [x for x in xs if x >= split]]
         print(" ".join(f"{s[0]}-{s[-1]}" if s else "-" for s in spans))
+    elif mode == "mark" and len(sys.argv) == 5:
+        img, x, y = Image(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+        marks = [(c, r) for r in range(img.height) for c in range(img.width)
+                 if img.rgb(c, r) != (255, 255, 255)]
+        columns, rows = [c for c, _ in marks], [r for _, r in marks]
+        if not rows:
+            print("nowhere")
+        elif abs(min(columns) - x) <= 10 and abs(rows[0] - y) <= 10:
+            print("here")
+        else:
+            print(f"{min(columns)},{rows[0]}")
     else:
         raise SystemExit(__doc__ or "usage: check-shot.py screen|capture ...")
     sys.exit(1 if failures else 0)

@@ -15,6 +15,7 @@
     <autoEnableOutputs>yes</autoEnableOutputs>
     <hdr>no</hdr>
     <reuseOutputMode>no</reuseOutputMode>
+    <!-- <startOutput>DP-1,eDP-1</startOutput> -->
     <xwaylandPersistence>no</xwaylandPersistence>
     <primarySelection>yes</primarySelection>
     <!--

@@ -7,9 +7,11 @@
   top. A fullscreen window stays above the panel.
 - When a monitor goes away and your window lands on a workspace that isn't shown, the
   keyboard goes to a window you can see.
+- Atoll no longer crashes when a monitor goes away, or a panel removes a workspace,
+  while the window switcher is open.
 - A program that sends a window title with broken UTF-8, for example one cut in the
   middle of a letter, is no longer closed for it. The title is mended.
-- `atoll-nag --version` exits with 0.
+- `atoll-nag --version` exits with 0, and the sample of `xinitrc` is installed.
 - A build without librsvg stops and says so, unless you turn SVG off with
   `-Dsvg=disabled`.
 

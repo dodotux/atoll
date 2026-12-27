@@ -11,7 +11,7 @@ here.
 | Path | What |
 |---|---|
 | `src/`, `include/`, `clients/`, `protocols/`, `data/`, `docs/*.scd`, `po/`, `t/`, `scripts/` | labwc's tree, with our changes in it |
-| `src/view-fx.c`, `src/workspace-slide.c`, `src/desktop-overview.c`, `src/keyboard-layout.c`, `protocols/dodo-keyboard-layout-v1.xml` | files that are only ours |
+| `src/view-fx.c`, `src/workspace-slide.c`, `src/desktop-overview.c`, `src/keyboard-layout.c`, `src/title-guard.c`, `protocols/dodo-keyboard-layout-v1.xml` | files that are only ours |
 | `tests/` | our tests, run on the installed program and on a build with the sanitizers |
 | `README.md`, `SCOPE.md`, `ATOLL.md`, `NEWS.md`, `docs/interface.md` | what Atoll is, what belongs in it, how it differs from labwc, what is new, what other programs may rely on |
 | `tools/` | `ci-build.sh`, `check-atoll.sh`, `watch-labwc.sh`, `release.sh` and their tests. The rest is the check core that all Dodotux repositories share ([docs/checks.md](docs/checks.md)) |

@@ -11,7 +11,7 @@
 #      those that tests/lsan.supp names, in libraries that are not ours);
 #   2. a plain build, meson install as root into the system, then tests/test.sh on the installed
 #      program: the rendering, workspaces, outputs, the keyboard layout protocol, pipe menus,
-#      popups of X11 programs and the names it goes by.
+#      popups of X11 programs, where the keyboard and the pointer are, and the names it goes by.
 # Rendering needs /dev/udmabuf (software GLES2 through udmabuf buffers): the container gets it when the
 # machine has it. Without it tests/test.sh skips the rendering, which in CI (CI=true) fails the run.
 # Only the files git knows at HEAD are built; nothing is downloaded but Debian's packages.

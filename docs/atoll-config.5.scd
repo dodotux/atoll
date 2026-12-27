@@ -260,10 +260,11 @@ this is for compatibility with Openbox.
 *<core><startOutput>*
 	The output the pointer starts on, in its middle: a name as `wlr-randr`
 	shows it, or several separated by commas, of which the first that is
-	connected is taken. Until a pointing device is used, the pointer goes
-	there again whenever the outputs change, so it also works for an output
-	that a tool such as `kanshi` moves or that comes on late. By default the
-	pointer is not placed.
+	connected and on is taken. The pointer goes there again whenever the
+	outputs change, so it also works for an output that a tool such as kanshi
+	moves or that comes on late. That ends when a pointing device is used, or
+	the action FocusOutput, WarpCursor or HideCursor. By default the pointer
+	is not placed.
 
 *<core><xwaylandPersistence>* [yes|no]
 	Keep XWayland alive even when no clients are connected, rather than

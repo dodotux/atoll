@@ -879,6 +879,8 @@ place_unused_pointer(void)
 	wlr_output_layout_get_box(server.output_layout, output->wlr_output, &box);
 	wlr_cursor_warp(server.seat.cursor, NULL,
 		box.x + box.width / 2, box.y + box.height / 2);
+	/* Or a click would go nowhere until the mouse is moved */
+	cursor_update_focus();
 }
 
 static void

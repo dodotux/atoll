@@ -893,8 +893,13 @@ void
 workspaces_output_removed(struct output *output)
 {
 	workspace_slide_cancel(output);
-	/* The window switcher keeps a place in the tree of the window it shows */
+	/*
+	 * The window switcher keeps a place in the tree of the window it shows.
+	 * The overview gives the keyboard back when it closes, and must not
+	 * find the window parked below.
+	 */
 	cycle_finish(/*switch_focus*/ false);
+	desktop_overview_close(/*animate*/ false);
 	struct workspace_group *group = output->workspace_group;
 	if (!group) {
 		return;

@@ -21,6 +21,8 @@
 #   menu    your window goes to a workspace that is not shown while a menu of the compositor is open and no window
 #           has the keyboard: the compositor lives on, and the menu closed, a window that is shown gets it. A
 #           launcher that had the keyboard before a menu has it after.
+#   overview  the overview of workspaces is open on the output that stays, and your window is in view after the
+#           move: it keeps the keyboard.
 #   popup   the same while a menu of the window itself, which holds on to the keyboard, is open.
 #   switcher-off, switcher-remove  the output goes, or a panel removes the workspace, while the window switcher shows
 #           a window there: the compositor lives on.
@@ -28,6 +30,8 @@
 #           two that is there. It stays in the middle when the output is moved and scaled and when it comes
 #           later, until the mouse is moved; from then on it is left alone.
 #   focusoutput, warpcursor  the same after these actions, which take the pointer elsewhere from the keyboard.
+#   plugged  the output is plugged in while a program runs, with the window that was on it: a click, the mouse not
+#           moved, goes to that window.
 #   reread  startOutput taken out of rc.xml and the file read again: the pointer is not placed any more.
 #   nokey   without startOutput it is not put in the middle of an output, as in labwc.
 #   title   a window title that ends in half a letter loses it, every byte that is no letter becomes "?", and a title
@@ -90,6 +94,7 @@ second() {
 	esac
 	sleep 0.5
 }
+output_is_there() { wlr-randr | grep -q '^HEADLESS-9 '; }
 shot() { grim -s 1 -t ppm "$RUN/shot.ppm"; }
 
 wlr-randr --output HEADLESS-1 --pos 0,0 --output HEADLESS-2 --pos 1280,0
@@ -207,6 +212,15 @@ case $MODE in switcher-*)
 	wait $held; sleep 0.4
 	;;
 esac
+if [ "$MODE" = overview ]; then
+	at 100 600; key -M alt -k a -m alt; term beside
+	at 1400 600; key -M alt -k a -m alt; term far
+	at 100 600; key -M alt -k v -m alt
+	need "the overview is open: no window gets a key" "" "$(gets)"
+	second off
+	need "its output is off: the window is on a workspace that is shown" "HEADLESS-1: 1 *2 HEADLESS-1/2" "$(ws) $(place far)"
+	check "an output goes while the overview is open on another: your window, still shown, keeps the keyboard" "far" "$(gets)"
+fi
 if [ "$MODE" = menu ]; then
 	at 100 600; term near
 	launcher; key -M alt -k m -m alt; key -k Escape
@@ -246,6 +260,19 @@ if [ "$MODE" = focusoutput ] || [ "$MODE" = warpcursor ]; then
 		warpcursor) check "WarpCursor took the pointer elsewhere: it is left alone" "here" "$(mark 1480 200)" ;;
 	esac
 fi
+if [ "$MODE" = plugged ]; then
+	python3 -I "$HERE/virtual-pointer.py" > /dev/null 2>&1 &
+	until_ok grep -q there "$RUN/pointer"
+	key -M alt -k p -m alt; until_ok output_is_there; sleep 0.5
+	term back
+	key -M alt -k u -m alt; until_ok eval '! output_is_there'; sleep 0.5
+	key -M alt -k p -m alt; until_ok output_is_there; sleep 0.5
+	need "the window is back on the output that was plugged in again" "HEADLESS-9/1" "$(place back)"
+	sizes > "$RUN/before"
+	: > "$RUN/click"; until_ok grep -q clicked "$RUN/pointer"; sleep 0.4
+	check "startOutput is plugged in: a click there, the mouse not moved, goes to the window in its middle" "back" \
+		"$(sizes | comm -13 "$RUN/before" - | cut -d' ' -f1)"
+fi
 if [ "$MODE" = reread ]; then
 	need "the pointer is in the middle of the second output" "here" "$(mark 1920 360)"
 	sed -i '/startOutput/d' "$RUN/config/rc.xml"; atoll --reconfigure; sleep 1
@@ -277,9 +304,9 @@ atoll --exit
 EOF
 
 result=0
-for MODE in remove order click off off-launcher off-shown off-alone menu popup switcher-off switcher-remove start focusoutput warpcursor reread nokey title; do
+for MODE in remove order click off off-launcher off-shown off-alone overview menu popup switcher-off switcher-remove start focusoutput warpcursor plugged reread nokey title; do
 	start=
-	case $MODE in start | focusoutput | warpcursor | reread) start='<core><startOutput>HEADLESS-9, HEADLESS-2</startOutput></core>' ;; esac
+	case $MODE in start | focusoutput | warpcursor | plugged | reread) start='<core><startOutput>HEADLESS-9, HEADLESS-2</startOutput></core>' ;; esac
 	rm -f "$run/out" "$run/"*.keys "$run/"*.title "$run/"*.menu "$run/typed" "$run/pointer" "$run/click"
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
@@ -297,6 +324,9 @@ for MODE in remove order click off off-launcher off-shown off-alone menu popup s
     <keybind key="A-f"><action name="ToggleFullscreen"/></keybind>
     <keybind key="A-o"><action name="ToggleOmnipresent"/></keybind>
     <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="A-v"><action name="ToggleDesktopOverview"/></keybind>
+    <keybind key="A-p"><action name="VirtualOutputAdd" output_name="HEADLESS-9"/></keybind>
+    <keybind key="A-u"><action name="VirtualOutputRemove" output_name="HEADLESS-9"/></keybind>
     <keybind key="A-l"><action name="Lower"/></keybind>
     <keybind key="A-F12"><action name="Debug"/></keybind>
   </keyboard>

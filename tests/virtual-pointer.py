@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 The Dodotux authors
 #
-# virtual-pointer.py X Y : a mouse that stays plugged in, as wlrctl's does not. It moves the pointer to X, Y of the
-# layout, writes "there" to $RUN/pointer, waits for the file $RUN/click, clicks once without a move and
+# virtual-pointer.py [X Y] : a mouse that stays plugged in, as wlrctl's does not. It moves the pointer to X, Y of the
+# layout, or leaves it where it is, writes "there" to $RUN/pointer, waits for the file $RUN/click, clicks once without a move and
 # writes "clicked". It goes away with the compositor. Used by tests/focus.sh.
 import os
 import sys
@@ -90,7 +90,7 @@ registry = display.get_registry()
 registry.dispatcher["global"] = on_global
 display.roundtrip()
 pointer = managers[0].create_virtual_pointer(None)
-for dx, dy in ((-9000, -9000), (int(sys.argv[1]), int(sys.argv[2]))):
+for dx, dy in ((-9000, -9000), (int(sys.argv[1]), int(sys.argv[2]))) if len(sys.argv) > 2 else ():
     pointer.motion(0, dx, dy)
     pointer.frame()
 display.roundtrip()

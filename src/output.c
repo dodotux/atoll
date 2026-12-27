@@ -839,6 +839,10 @@ unfocus_hidden_view(void)
 			|| !focused || view_from_wlr_surface(focused) != view) {
 		return;
 	}
+	/* An open menu of the window would hold on to the keyboard */
+	if (wlr_seat_keyboard_has_grab(server.seat.wlr_seat)) {
+		wlr_seat_keyboard_end_grab(server.seat.wlr_seat);
+	}
 	desktop_focus_topmost_view();
 }
 
@@ -861,7 +865,8 @@ get_start_output(void)
 /*
  * The pointer starts in the middle of that output. Outputs come one by one, and
  * a tool like kanshi moves and scales them after the start, so it is put there
- * again on every change until a mouse, touchpad, pen or finger is used.
+ * again on every change until a pointing device is used, or an action that is
+ * about the pointer.
  */
 static void
 place_unused_pointer(void)
@@ -874,7 +879,6 @@ place_unused_pointer(void)
 	wlr_output_layout_get_box(server.output_layout, output->wlr_output, &box);
 	wlr_cursor_warp(server.seat.cursor, NULL,
 		box.x + box.width / 2, box.y + box.height / 2);
-	cursor_update_focus();
 }
 
 static void

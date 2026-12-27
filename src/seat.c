@@ -31,6 +31,7 @@
 #include "output.h"
 #include "session-lock.h"
 #include "view.h"
+#include "workspaces.h"
 
 #if WLR_HAS_LIBINPUT_BACKEND
 	#include <wlr/backend/libinput.h>
@@ -993,7 +994,12 @@ seat_focus_override_end(struct seat *seat, bool restore_focus)
 	server.input_mode = LAB_INPUT_STATE_PASSTHROUGH;
 
 	if (seat->focus_override.surface) {
-		if (restore_focus) {
+		struct view *view =
+			view_from_wlr_surface(seat->focus_override.surface);
+		if (restore_focus && view && !workspace_is_visible(view->workspace)) {
+			/* Its output went away, see unfocus_hidden_view() */
+			desktop_focus_topmost_view();
+		} else if (restore_focus) {
 			seat_focus(seat, seat->focus_override.surface,
 				/*replace_exclusive_layer*/ false,
 				/*is_lock_surface*/ false);

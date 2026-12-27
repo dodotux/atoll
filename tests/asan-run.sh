@@ -118,9 +118,9 @@ for MODE in window overview lock; do
 	fi
 done
 
-# The other tests find the sanitized program first in PATH.
+# The other tests find the sanitized programs first in PATH: focus.sh shows atoll-nag as a panel.
 mkdir "$run/bin"
-ln -s "$(cd "$build" && pwd)/atoll" "$run/bin/atoll"
+ln -s "$(cd "$build" && pwd)/atoll" "$(cd "$build" && pwd)/clients/atoll-nag" "$run/bin/"
 export PATH="$run/bin:$PATH"
 # They start the compositor through stdbuf, whose preloaded library comes ahead of the sanitizer's.
 export ASAN_OPTIONS="$ASAN_OPTIONS:verify_asan_link_order=0"

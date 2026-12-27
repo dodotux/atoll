@@ -20,6 +20,7 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_management_v1.h>
 #include <wlr/types/wlr_output_power_management_v1.h>
+#include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include <scenefx/types/wlr_scene.h>
@@ -822,11 +823,31 @@ output_finish(void)
 	output_manager_finish();
 }
 
+/*
+ * A view keeps the number of its workspace when it changes outputs, and that
+ * workspace may not be the one shown on the output it lands on. What is typed
+ * must not go to a window nobody sees: the topmost one in view gets the
+ * keyboard. A layer-shell client or a lock screen that has it is left alone.
+ */
+static void
+unfocus_hidden_view(void)
+{
+	struct view *view = server.active_view;
+	struct wlr_surface *focused =
+		server.seat.wlr_seat->keyboard_state.focused_surface;
+	if (!view || workspace_is_visible(view->workspace)
+			|| !focused || view_from_wlr_surface(focused) != view) {
+		return;
+	}
+	desktop_focus_topmost_view();
+}
+
 static void
 output_update_for_layout_change(void)
 {
 	output_update_all_usable_areas(/*layout_changed*/ true);
 	session_lock_update_for_layout_change();
+	unfocus_hidden_view();
 
 	/*
 	 * "Move" each wlr_output_cursor (in per-output coordinates) to

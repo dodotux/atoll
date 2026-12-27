@@ -8,6 +8,12 @@
 #   remove  the workspace you work on is removed: your window keeps the keyboard and stays above the others that
 #           moved with it, and a fullscreen one stays above the panel. When you work on the other output, the
 #           keyboard goes to the workspace that comes into view, as in any switch.
+#   off     the output you work on is switched off and your window goes to a workspace that is not shown: the
+#           keyboard goes to a window that is, or to none, and the workspace in view stays. A window that is in
+#           view after the move keeps the keyboard, and so does a launcher. The same when the output is back and
+#           takes your window to a workspace that is not shown there.
+#   menu    your window goes to a workspace that is not shown while a menu is open and no window has the keyboard:
+#           the compositor lives on.
 # atoll exits cleanly in each.
 # Exit status 0 when every check passes.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,6 +39,8 @@ until_ok() {
 dump() { n=$(wc -c < "$RUN/log"); wtype -M alt -k F12 -m alt; sleep 0.8; tail -c +$((n + 1)) "$RUN/log"; }
 # the windows of the scene from the lowest to the highest
 stack() { dump | sed -n 's/.*+-- view (\([a-z]*\)).*/\1/p' | tr '\n' ' ' | sed 's/ $//'; }
+# place NAME: the workspace the window is on, OUTPUT/NAME
+place() { dump | python3 -I "$HERE/scene-views.py" | tr ' ' '\n' | sed -n "s/^$1=//p"; }
 ws() { python3 -I "$HERE/workspaces.py" | tr '\n' '|' | sed 's/|$//'; }
 ws_is() { [ "$(ws)" = "$1" ]; }
 sizes() { for f in "$RUN"/*.keys; do echo "$(basename "$f" .keys) $(wc -c < "$f")"; done; }
@@ -52,6 +60,13 @@ term() {
 }
 gone() { ! wlrctl toplevel find "app_id:$1"; }
 focus() { wlrctl toplevel focus "app_id:$1"; sleep 0.4; }
+second() {
+	case $1 in
+		off) wlr-randr --output HEADLESS-2 --off; until_ok sh -c '! python3 -I "$HERE/workspaces.py" | grep -q HEADLESS-2' ;;
+		on) wlr-randr --output HEADLESS-2 --on --pos 1280,0; until_ok sh -c 'python3 -I "$HERE/workspaces.py" | grep -q HEADLESS-2' ;;
+	esac
+	sleep 0.5
+}
 shot() { grim -s 1 -t ppm "$RUN/shot.ppm"; }
 
 wlr-randr --output HEADLESS-1 --pos 0,0 --output HEADLESS-2 --pos 1280,0
@@ -82,22 +97,66 @@ if [ "$MODE" = remove ]; then
 	check "its workspace is removed: it is still above the panel" "window" "$(bright)"
 	kill $nag
 fi
+if [ "$MODE" = off ]; then
+	at 100 600; term near
+	at 1400 600; key -M alt -k a -m alt; term far
+	need "you type in a window on workspace 2 of the second output" "HEADLESS-2/2 far" "$(place far) $(gets)"
+	second off
+	need "its output is off: the window is on a workspace that is not shown" "HEADLESS-1: *1 2 HEADLESS-1/2" "$(ws) $(place far)"
+	check "the keyboard goes to a window that is shown" "near" "$(gets)"
+	key -M alt -k F2 -m alt; at 100 600; term note; focus far
+	need "you type in it again, there" "HEADLESS-1: 1 *2 far" "$(ws) $(gets)"
+	second on
+	need "its output is back: the window is on a workspace that is not shown" "HEADLESS-1: 1 *2|HEADLESS-2: *1 2 HEADLESS-2/2" "$(ws) $(place far)"
+	check "back: the keyboard goes to a window that is shown" "note" "$(gets)"
+	at 100 600; key -M alt -k r -m alt
+	at 1400 600; key -M alt -k F2 -m alt; focus far
+	at 100 600
+	# a launcher that does not hold on to the keyboard; it says what was typed into it
+	(sleep 60 | fuzzel --dmenu --prompt-only=run --keyboard-focus=on-demand --no-exit-on-keyboard-focus-loss > "$RUN/typed" 2>/dev/null) &
+	sleep 1.5
+	second off
+	wtype -s 400 y; wtype -k Return; sleep 0.6
+	check "a launcher keeps the keyboard when the output goes" "y" "$(cat "$RUN/typed")"
+	second on
+	at 1400 600; key -M alt -k F1 -m alt; term seen; seen=$last_term; term lower; key -M alt -k l -m alt
+	need "you type in a window under another, on workspace 1 of the second output" "lower" "$(gets)"
+	second off
+	check "a window that is shown after the move keeps the keyboard" "lower" "$(gets)"
+	second on
+	at 1400 600; key -M alt -k F2 -m alt; focus far
+	for w in near note seen lower; do wlrctl toplevel close "app_id:$w"; until_ok gone "$w"; done
+	focus far
+	need "it is the only window" "far far" "$(stack) $(gets)"
+	second off
+	check "no window is shown: none gets the keyboard" "" "$(gets)"
+fi
+if [ "$MODE" = menu ]; then
+	at 1400 600; key -M alt -k a -m alt; term far
+	need "you type in a window on workspace 2 of the second output" "HEADLESS-2/2 far" "$(place far) $(gets)"
+	at 100 600; key -M alt -k m -m alt
+	second off
+	key -k Escape
+fi
 echo DONE
 atoll --exit
 EOF
 
 result=0
-# shellcheck disable=SC2043 # the next mode is to come
-for MODE in remove; do
-	rm -f "$run/out" "$run/"*.keys
+for MODE in remove off menu; do
+	rm -f "$run/out" "$run/"*.keys "$run/typed"
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
 <atoll_config>
   <desktops perOutput="yes" dynamic="yes" prefix="" popupTime="0"/>
   <keyboard>
+    <keybind key="A-F1"><action name="GoToDesktop" to="1"/></keybind>
+    <keybind key="A-F2"><action name="GoToDesktop" to="2"/></keybind>
+    <keybind key="A-m"><action name="ShowMenu" menu="root-menu"/></keybind>
     <keybind key="A-a"><action name="AddDesktop"/></keybind>
     <keybind key="A-r"><action name="RemoveDesktop"/></keybind>
     <keybind key="A-f"><action name="ToggleFullscreen"/></keybind>
+    <keybind key="A-l"><action name="Lower"/></keybind>
     <keybind key="A-F12"><action name="Debug"/></keybind>
   </keyboard>
 </atoll_config>
@@ -107,6 +166,10 @@ EOF
 	[ "$rc" != 124 ] || echo "focus test: no end within 120 s"
 	echo "--- focus, $MODE"
 	cat "$run/out"
+	if [ "$MODE" = menu ]; then # a compositor that is gone takes the scenario with it
+		if [ "$rc" = 0 ]; then echo "ok   an output goes while a menu is open: the compositor lives on";
+		else echo "FAIL an output goes while a menu is open: the compositor lives on: exit $rc"; fi
+	fi
 	if [ "$rc" != 0 ] || ! grep -q '^DONE' "$run/out" || grep -q '^FAIL' "$run/out"; then
 		echo "focus test failed ($MODE, atoll exit $rc); last lines of the atoll log:"
 		grep -v -e '^ ' -e '^$' -e '^>' "$run/log" | tail -n 20

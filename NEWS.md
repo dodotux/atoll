@@ -1,6 +1,6 @@
 # News
 
-## 0.3.0 - unreleased
+## 0.3.0 - 2026-12-27
 
 - `<core><startOutput>` in `rc.xml` names the monitor the pointer starts on.
 - When you remove a workspace, the window you work in keeps the keyboard and stays on
@@ -9,8 +9,8 @@
   keyboard goes to a window you can see.
 - Atoll no longer crashes when a monitor goes away, or a panel removes a workspace,
   while the window switcher is open.
-- A program that sends a window title with broken UTF-8, for example one cut in the
-  middle of a letter, is no longer closed for it. The title is mended.
+- A program is no longer closed because of a broken window title, for example a long
+  one cut in the middle of a letter. Atoll repairs the title instead.
 - `atoll-nag --version` exits with 0, and the sample of `xinitrc` is installed.
 - A build without librsvg stops and says so, unless you turn SVG off with
   `-Dsvg=disabled`.

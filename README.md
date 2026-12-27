@@ -28,6 +28,14 @@ Separate workspaces, adding and removing them, and the slide are off until you
 enable them in `rc.xml`. The overview opens from a key, a mouse button or a
 menu entry you choose there or in `menu.xml`.
 
+## Install it
+
+On Debian forky, amd64 or arm64, you can install Atoll as the package `dodo-atoll`
+from the Dodotux archive. It gets new versions with `apt upgrade` and installs beside
+labwc. [Here is how](https://github.com/dodotux/dodotux/blob/main/docs/install.md#atoll-on-its-own).
+
+Anywhere else, build it from source.
+
 ## Build it
 
     meson setup build

@@ -237,6 +237,7 @@ printf 'python3 -I %s nameless 300 200 &\nsleep 1\natoll --exit\n' "$here/sized-
 start RUN="$run"
 check "a window without an icon gets one from the default icon theme" yes "$(logged 'loaded fallback icon')"
 check "atoll-nag --version names the program" "atoll-nag $version" "$(atoll-nag --version)"
+atoll-nag --version > /dev/null; check "atoll-nag --version exits with 0" 0 $?
 for p in atoll atoll-nag; do
 	check "the strings of $p name labwc only where they may" "" \
 		"$(strings -d "$(command -v $p)" | grep -iE 'labwc|labnag|lab-sens' |

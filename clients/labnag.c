@@ -1764,7 +1764,7 @@ nag_parse_options(int argc, char **argv, struct nag *nag,
 			break;
 		case 'v': /* Version */
 			printf("atoll-nag " ATOLL_VERSION "\n");
-			return LAB_EXIT_FAILURE;
+			exit(EXIT_SUCCESS);
 		case TO_COLOR_BACKGROUND: /* Background color */
 			if (!parse_color(optarg, &conf->background)) {
 				fprintf(stderr, "Invalid background color: %s\n", optarg);

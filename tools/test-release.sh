@@ -209,6 +209,10 @@ if grep -qx -- "release create v0.4.0 $(sed -n 's/^release create v0.4.0 \([^ ]*
 else bad "the release is the tag's, marked latest, carries the archive as a file; its notes name that file, its sha256 and the commit: $(tr '\n' ' ' <"$work/log")"; fi
 if grep -qFx "https://github.com/dodotux/atoll/blob/v0.4.0/NEWS.md" "$work/notes"; then ok "its notes link NEWS.md of the tag"
 else bad "its notes link NEWS.md of the tag: $(tr '\n' ' ' <"$work/notes")"; fi
+if grep -qF " dodo-atoll " "$work/notes" &&
+	grep -qFx "https://github.com/dodotux/dodotux/blob/main/docs/install.md#atoll-on-its-own" "$work/notes"; then
+	ok "its notes name the Debian package and link how to install it"
+else bad "its notes name the Debian package and link how to install it: $(tr '\n' ' ' <"$work/notes")"; fi
 if [ "$(git -C "$work/remote.git" tag -l --format='%(contents:subject)' v0.4.0)" = "Atoll 0.4.0" ]; then ok "the tag says what it is"
 else bad "the tag says what it is"; fi
 if ! said warning; then ok "a watch that ran today: no warning"; else bad "a watch that ran today: no warning: $out"; fi

@@ -8,7 +8,8 @@
 # both workflows on it again: only when those are green does main move to the commit (fast-forward,
 # never forced) and GitHub get a release of the tag, marked latest. The release carries the archive of
 # the tag as a file, atoll-<version>.tar.gz, once the archive is seen to hold that commit and to name it; its notes
-# give the file's address and sha256: what a distribution builds from. Nothing here writes CI's
+# give the file's address and sha256, what a distribution builds from, and name our own Debian package,
+# built from it later. Nothing here writes CI's
 # results or builds.
 #
 # What it refuses, before anything is published: a version meson.build at dev does not say; a version
@@ -199,7 +200,9 @@ digest=$(sum "$work/$asset")
 download=https://github.com/$repo/releases/download/$tag/$asset
 printf '%s\n' "Atoll $version, the Wayland compositor of the Dodotux desktop. What is new:" "https://github.com/$repo/blob/$tag/NEWS.md" "" \
 	"Build it from the archive attached to this release, the tree of $tag (commit $sha):" "" \
-	"    $download" "    sha256 $digest" "" "The README there says how." >"$work/notes"
+	"    $download" "    sha256 $digest" "" "The README there says how." "" \
+	"On Debian forky, the package dodo-atoll of the Dodotux archive follows this release:" \
+	"https://github.com/dodotux/dodotux/blob/main/docs/install.md#atoll-on-its-own" >"$work/notes"
 gh release create "$tag" "$work/$asset" -R "$repo" --verify-tag --latest --title "Atoll $version" --notes-file "$work/notes" >/dev/null ||
 	stopped "GitHub refused the release (above): $tag is published and main is at $short; $again to finish"
 echo "release: Atoll $version is released"

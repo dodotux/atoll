@@ -798,15 +798,24 @@ workspaces_remove(struct workspace *workspace)
 		workspaces_switch_to(neighbour, /* update_focus */
 			!active_view || active_view->workspace != workspace);
 	}
-	/* From the back, as each is put on top of those already there */
+	/*
+	 * A window that changes workspaces is put on top there. Raising every
+	 * window of the neighbour from the back brings those that come and
+	 * those that were there into the order of server.views.
+	 */
 	struct view *view;
 	wl_list_for_each_reverse(view, &server.views, link) {
 		if (view->workspace == workspace) {
 			view_move_to_workspace(view, neighbour);
 		}
+		if (view->workspace == neighbour) {
+			wlr_scene_node_raise_to_top(&view->scene_tree->node);
+		}
 	}
 	/* A fullscreen window among them hides the panel */
 	desktop_update_top_layer_visibility();
+	/* The switch looked for the window under the pointer before they came */
+	cursor_update_focus();
 	if (group->last == workspace) {
 		group->last = NULL;
 	}

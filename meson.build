@@ -108,7 +108,7 @@ input = dependency('libinput', version: '>=1.26', required: wlroots.get_variable
 pixman = dependency('pixman-1')
 math = cc.find_library('m')
 png = dependency('libpng')
-svg = dependency('librsvg-2.0', version: '>=2.46', required: false)
+svg = dependency('librsvg-2.0', version: '>=2.46', required: get_option('svg'))
 sfdo_basedir = dependency(
   'libsfdo-basedir',
   default_options: ['default_library=static', 'examples=false', 'tests=false'],

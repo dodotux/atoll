@@ -28,10 +28,11 @@ static struct wl_protocol_logger *logger;
 static void
 mend(char *title)
 {
+	char *end = title + strlen(title);
 	const char *wrong;
-	while (!g_utf8_validate(title, -1, &wrong)) {
+	while (!g_utf8_validate(title, end - title, &wrong)) {
 		title += wrong - title;
-		if (g_utf8_get_char_validated(title, -1) == (gunichar)-2) {
+		if (g_utf8_get_char_validated(title, end - title) == (gunichar)-2) {
 			*title = '\0';
 			return;
 		}

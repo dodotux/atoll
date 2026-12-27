@@ -789,14 +789,24 @@ workspaces_remove(struct workspace *workspace)
 
 	overlay_finish(&server.seat);
 	if (group->current == workspace) {
-		workspaces_switch_to(neighbour, /* update_focus */ true);
+		/*
+		 * The window you work in goes along and keeps the keyboard. It
+		 * is not on the neighbour yet, where the switch would look
+		 * for a window to give the keyboard to.
+		 */
+		struct view *active_view = server.active_view;
+		workspaces_switch_to(neighbour, /* update_focus */
+			!active_view || active_view->workspace != workspace);
 	}
+	/* From the back, as each is put on top of those already there */
 	struct view *view;
-	wl_list_for_each(view, &server.views, link) {
+	wl_list_for_each_reverse(view, &server.views, link) {
 		if (view->workspace == workspace) {
 			view_move_to_workspace(view, neighbour);
 		}
 	}
+	/* A fullscreen window among them hides the panel */
+	desktop_update_top_layer_visibility();
 	if (group->last == workspace) {
 		group->last = NULL;
 	}

@@ -2,7 +2,8 @@
 # Copyright (C) 2026 The Dodotux authors
 # shellcheck shell=sh
 #
-# Test that the keyboard and the pointer are where you expect them. Run by test.sh after popups.sh, with its environment (headless, software GLES2). Two outputs of
+# Test that the keyboard and the pointer are where you expect them, and that a program lives through a title it
+# cut badly. Run by test.sh after popups.sh, with its environment (headless, software GLES2). Two outputs of
 # 1280x720 side by side with dynamic workspaces of their own; foot windows write the keys they get to a file, so
 # a key typed shows which one has the keyboard. Every mode is a run of its own:
 #   remove  the workspace you work on is removed: your window keeps the keyboard and stays above the others that
@@ -19,6 +20,8 @@
 #           later, until the mouse is moved; from then on it is left alone.
 #   focusoutput, warpcursor  the same after these actions, which take the pointer elsewhere from the keyboard.
 #   nokey   without startOutput it is not put in the middle of an output, as in labwc.
+#   title   a window title that ends in half a letter loses it, a byte that is no letter becomes "?", and a title
+#           in Russian stays as it is. wlroots ends the connection of a program for a title that is not UTF-8.
 # atoll exits cleanly in each.
 # Exit status 0 when every check passes.
 here=$(cd "$(dirname "$0")" && pwd)
@@ -174,15 +177,31 @@ fi
 if [ "$MODE" = nokey ]; then
 	check "no startOutput: the pointer is put in the middle of no output" "nowhere nowhere" "$(mark 640 360) $(mark 1920 360)"
 fi
+if [ "$MODE" = title ]; then
+	# hex TEXT: its bytes in hexadecimal
+	hex() { printf %s "$1" | od -An -v -tx1 | tr -d ' \n'; }
+	# title NAME HEX...: open a window with these titles, wait for its answer and print the title it has
+	title() {
+		python3 -I "$HERE/bad-title.py" "$@" > /dev/null &
+		until_ok [ -s "$RUN/$1.title" ]
+		echo "$(cat "$RUN/$1.title") $(wlrctl toplevel list | sed -n "s/^$1: //p")"
+	}
+	letters=$(printf '\320\224\320\276\320\264\320\276') # four Russian letters, two bytes each
+	check "a title in Russian stays as it is" "shown $letters" "$(title whole "$(hex "$letters")")"
+	check "a title that ends in half a letter loses it" "shown $letters" "$(title cut "$(hex "$letters")d0")"
+	check "a title that ends inside a sign of four bytes loses it" "shown a" "$(title sign 61f09f98)"
+	check "a byte that is no letter becomes ?" "shown $letters?b" "$(title inside "$(hex "$letters")ff62")"
+	check "half a letter with text after it becomes ?" "shown ?b" "$(title half d062)"
+fi
 echo DONE
 atoll --exit
 EOF
 
 result=0
-for MODE in remove off menu start focusoutput warpcursor nokey; do
+for MODE in remove off menu start focusoutput warpcursor nokey title; do
 	start=
 	case $MODE in start | focusoutput | warpcursor) start='<core><startOutput>HEADLESS-9, HEADLESS-2</startOutput></core>' ;; esac
-	rm -f "$run/out" "$run/"*.keys "$run/typed"
+	rm -f "$run/out" "$run/"*.keys "$run/"*.title "$run/typed"
 	cat > "$run/config/rc.xml" <<EOF
 <?xml version="1.0"?>
 <atoll_config>

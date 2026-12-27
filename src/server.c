@@ -77,6 +77,7 @@
 #include "session-lock.h"
 #include "ssd.h"
 #include "theme.h"
+#include "title-guard.h"
 #include "view.h"
 #include "view-fx.h"
 #include "workspaces.h"
@@ -492,6 +493,7 @@ server_init(void)
 	}
 	/* Increase max client buffer size to make slow clients less likely to terminate  */
 	wl_display_set_default_max_buffer_size(server.wl_display, 1024 * 1024);
+	title_guard_init();
 
 	wl_display_set_global_filter(server.wl_display, server_global_filter, NULL);
 	server.wl_event_loop = wl_display_get_event_loop(server.wl_display);
@@ -929,5 +931,6 @@ server_finish(void)
 	workspaces_destroy();
 	wlr_scene_node_destroy(&server.scene->tree.node);
 
+	title_guard_finish();
 	wl_display_destroy(server.wl_display);
 }

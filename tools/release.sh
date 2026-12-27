@@ -201,7 +201,7 @@ download=https://github.com/$repo/releases/download/$tag/$asset
 printf '%s\n' "Atoll $version, the Wayland compositor of the Dodotux desktop. What is new:" "https://github.com/$repo/blob/$tag/NEWS.md" "" \
 	"Build it from the archive attached to this release, the tree of $tag (commit $sha):" "" \
 	"    $download" "    sha256 $digest" "" "The README there says how." "" \
-	"On Debian forky, the package dodo-atoll of the Dodotux archive follows this release:" \
+	"On Debian forky, the package dodo-atoll of the Dodotux archive gets this version soon after the release:" \
 	"https://github.com/dodotux/dodotux/blob/main/docs/install.md#atoll-on-its-own" >"$work/notes"
 gh release create "$tag" "$work/$asset" -R "$repo" --verify-tag --latest --title "Atoll $version" --notes-file "$work/notes" >/dev/null ||
 	stopped "GitHub refused the release (above): $tag is published and main is at $short; $again to finish"
